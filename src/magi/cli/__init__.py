@@ -110,8 +110,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
                 result = run_setup(magi_home(), TerminalPrompter(out))
                 out.write(f"\nwrote {result.config_path}\n")
-                if result.secrets_written:
-                    out.write(f"wrote {', '.join(result.secrets_written)} to {result.env_path}\n")
+                if result.env_vars_written:
+                    names = ", ".join(result.env_vars_written)
+                    out.write(f"wrote {names} to {result.env_path}\n")
                 prepare([result.config_path])
                 out.write("\n")
                 return report(run_checks(config), out)

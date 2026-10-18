@@ -51,7 +51,7 @@ magi setup                          # wizard → ~/.magi/config.yaml + ~/.magi/.
 magi doctor                         # config valid? backend reachable? extras installed?
 magi config path                    # MAGI_HOME and the file in use
 magi config show                    # every effective setting, secrets masked
-magi config get channels.enabled
+magi config get channels.enabled    # one setting (secrets masked)
 magi config set api_port 8001       # validated, atomic; YAML values: true, [a, b]
 magi run                            # serve channels.enabled
 magi run discord                    # or name the channel

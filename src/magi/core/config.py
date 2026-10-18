@@ -42,11 +42,12 @@ def _secret(name: str) -> str | None:
     )
 
 
-def _mask(secret: str | None) -> str:
-    """Render a secret for logs: presence + length, never the value."""
+def mask_secret(secret: str | None) -> str:
+    """Render a secret for logs and the CLI: presence + length, never any of
+    its characters."""
     if not secret:
         return "<unset>"
-    return f"<set, {len(secret)} chars, ...{secret[-4:]}>"
+    return f"<set, {len(secret)} chars>"
 
 
 type ModelProvider = Literal["litellm", "llamacpp", "openai", "ollama"]
@@ -631,7 +632,7 @@ class Config(BaseModel):
         for name in type(self).model_fields:
             value = getattr(self, name)
             if name in masked:
-                shown = _mask(value if isinstance(value, str) else None)
+                shown = mask_secret(value if isinstance(value, str) else None)
             elif name in prose and isinstance(value, str):
                 shown = f"<{len(value)} chars>"
             else:

@@ -208,6 +208,11 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- `magi config get <secret>` printed the raw API key/token, and a key naming a
+  non-setting attribute (`config get __dict__`) dumped every field, secrets
+  included. Secrets now print masked and only declared settings resolve.
+- Masked secrets (startup banner, `magi config show`) no longer reveal their
+  last four characters — only whether they are set, and their length.
 - The `run_command` policy's forbidden patterns (`rm -rf /`, `chmod -R 777 /`,
   fork bomb) backtracked exponentially or polynomially on crafted commands —
   `rm` followed by a few dozen `-ff` took seconds, then minutes — stalling the

@@ -100,8 +100,8 @@ def test_secret_fields_are_masked(monkeypatch, caplog):
     monkeypatch.setattr(config_mod, "log_info", lines.append)
     config.log_settings()
     joined = "\n".join(lines)
-    assert "super-secret-value" not in joined
-    assert "api_auth_token = <set, 18 chars, ...alue>" in joined
+    assert "alue" not in joined  # not even the tail
+    assert "api_auth_token = <set, 18 chars>" in joined
 
 
 def test_load_secrets_fills_unset_from_home_env(tmp_path, monkeypatch):

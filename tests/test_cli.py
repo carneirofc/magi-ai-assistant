@@ -47,12 +47,29 @@ def test_config_set_invalid_exits_2(home, capsys):
 
 
 def test_config_show_masks_secrets(home, capsys, monkeypatch):
-    monkeypatch.setenv("API_AUTH_TOKEN", "very-secret-token")
+    monkeypatch.setenv("API_AUTH_TOKEN", "very-secret-QZ7W")
     configure(api_auth_token=None)
     assert main(["config", "show"]) == 0
     out = capsys.readouterr().out
+    assert "QZ7W" not in out  # not even the tail
+    assert "api_auth_token = <set, 16 chars>" in out
+
+
+def test_config_get_masks_secrets(home, capsys, monkeypatch):
+    monkeypatch.setenv("API_AUTH_TOKEN", "very-secret-QZ7W")
+    configure(api_auth_token=None)
+    assert main(["config", "get", "api_auth_token"]) == 0
+    assert capsys.readouterr().out == "<set, 16 chars>\n"
+
+
+@pytest.mark.parametrize("key", ["__dict__", "model_dump", "channels.__dict__", "settings_lines"])
+def test_config_get_rejects_non_settings(home, capsys, monkeypatch, key):
+    monkeypatch.setenv("API_AUTH_TOKEN", "very-secret-token")
+    configure(api_auth_token=None)
+    assert main(["config", "get", key]) == 2
+    out = capsys.readouterr().out
     assert "very-secret-token" not in out
-    assert "api_auth_token = <set" in out
+    assert out == f"unknown setting: {key}\n"
 
 
 def test_prepare_uses_home_config_and_chdirs(home):
@@ -151,6 +168,20 @@ def test_setup_writes_config_and_private_env(tmp_path):
     assert "OPENAI_API_KEY=sk-1" in env and "DISCORD_BOT_TOKEN=tok" in env
     assert "API_AUTH_TOKEN=" in env
     assert os.stat(result.env_path).st_mode & 0o777 == 0o600
+    assert "OPENAI_API_KEY" in result.env_vars_written
+
+
+def test_setup_command_reports_env_names_not_values(home, capsys, monkeypatch):
+    prompter = _Scripted(
+        {"Model backend": "openai", "Channels": "discord"},
+        {"OPENAI_API_KEY": "sk-very-secret", "DISCORD_BOT_TOKEN": "tok-very-secret"},
+    )
+    monkeypatch.setattr("magi.cli.setup.TerminalPrompter", lambda out: prompter)
+    monkeypatch.setattr(doctor_mod, "http_status", lambda url, headers=None: 200)
+    main(["setup"])
+    out = capsys.readouterr().out
+    assert "wrote DISCORD_BOT_TOKEN, OPENAI_API_KEY to" in out
+    assert "very-secret" not in out
 
 
 def test_setup_rerun_keeps_previous_answers(tmp_path):

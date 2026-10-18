@@ -26,7 +26,7 @@ from functools import cache
 from pathlib import Path
 
 import yaml
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from magi.core.config import Config, configure, derive, load_secrets
 from magi.core.types import JsonObject, JsonValue
@@ -139,10 +139,13 @@ def set_dotted(data: JsonObject, key: str, value: JsonValue) -> JsonObject:
 
 
 def get_dotted(cfg: Config, key: str) -> object:
-    """The effective value at `a.b.c` on a `Config` (raises `KeyError`)."""
+    """The effective value at `a.b.c` on a `Config` (raises `KeyError`).
+
+    Only declared settings resolve — not methods or pydantic internals such
+    as `__dict__`, which would dump every field, secrets included."""
     node: object = cfg
     for part in key.split("."):
-        if not hasattr(node, part):
+        if not isinstance(node, BaseModel) or part not in type(node).model_fields:
             raise KeyError(key)
         node = getattr(node, part)
     return node

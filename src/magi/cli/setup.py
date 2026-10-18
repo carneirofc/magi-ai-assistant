@@ -60,7 +60,7 @@ class SetupResult:
     config_path: Path
     env_path: Path
     config: JsonObject
-    secrets_written: list[str] = field(default_factory=list)
+    env_vars_written: list[str] = field(default_factory=list)  # names only
 
 
 def _choice[T: str](prompter: Prompter, question: str, options: tuple[T, ...], default: T) -> T:
