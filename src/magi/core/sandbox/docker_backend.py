@@ -17,6 +17,7 @@ from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ReadTimeout
 
 import docker
+from magi.core.log import log_warning
 from magi.core.sandbox.backend import ExecResult, cap_output
 
 
@@ -122,7 +123,8 @@ class DockerBackend:
         finally:
             try:
                 container.remove(force=True)
-            except DockerException:
-                pass
+            except DockerException as exc:
+                # The result still stands; surface the leak so it can be cleaned.
+                log_warning(f"sandbox: could not remove container {container.short_id}: {exc}")
         text, truncated = cap_output(raw.decode("utf-8", errors="replace"), self.output_limit)
         return ExecResult(exit_code=code, output=text, timed_out=timed_out, truncated=truncated)

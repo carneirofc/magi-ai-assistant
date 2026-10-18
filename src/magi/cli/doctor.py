@@ -66,6 +66,7 @@ def check_model(cfg: Config) -> list[CheckResult]:
             return [_probe("model (litellm)", url, _bearer(cfg.litellm_api_key))]
         case "ollama":
             return [_probe("model (ollama)", f"{cfg.ollama_host.rstrip('/')}/api/tags")]
+    raise AssertionError(f"unhandled model_provider: {cfg.model_provider}")
 
 
 def check_channels(cfg: Config) -> list[CheckResult]:

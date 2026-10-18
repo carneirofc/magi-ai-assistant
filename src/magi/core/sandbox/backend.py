@@ -18,7 +18,9 @@ class ExecBackend(Protocol):
 
     name: str
 
-    def run(self, command: str, *, workspace: Path, timeout: float) -> ExecResult: ...
+    def run(self, command: str, *, workspace: Path, timeout: float) -> ExecResult:
+        """Run `command` in `workspace`, killing it after `timeout` seconds."""
+        raise NotImplementedError
 
 
 def cap_output(text: str, limit: int) -> tuple[str, bool]:

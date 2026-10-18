@@ -40,7 +40,8 @@ _MAX_TEXT = 8_000
 class TurnIndexer(Protocol):
     """What `ConversationService` needs: append one line of a finished turn."""
 
-    def add(self, *, user_id: str, session_id: str, role: Role, text: str) -> None: ...
+    def add(self, *, user_id: str, session_id: str, role: Role, text: str) -> None:
+        """Index `text` as one line of `session_id`, owned by `user_id`."""
 
 
 @dataclass(frozen=True)

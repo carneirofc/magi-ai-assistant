@@ -45,7 +45,8 @@ class Stoppable(Protocol):
     """An adapter that can be asked to shut down gracefully (e.g. a uvicorn
     server finishing its lifespan) instead of being cancelled mid-flight."""
 
-    def request_stop(self) -> None: ...
+    def request_stop(self) -> None:
+        """Begin a graceful shutdown; `serve_async` returns once it is done."""
 
 
 def scoped_user_id(platform: str, external_id: object) -> str:

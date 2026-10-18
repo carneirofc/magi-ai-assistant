@@ -205,6 +205,8 @@ All notable changes to **magi** are documented here. The format follows
   proposer can no longer fill it.
 - Disabled skills were still reachable through `skill_view` / `skill_patch`, and
   `skill_create` accepted a name owned by a Python skill.
+- A sandbox container that fails to be removed is logged instead of silently
+  left behind.
 
 ### Security
 

@@ -38,9 +38,13 @@ _PROVIDER_SECRET: dict[str, str] = {
 
 
 class Prompter(Protocol):
-    def ask(self, question: str, default: str) -> str: ...
+    def ask(self, question: str, default: str) -> str:
+        """The answer to `question`, or `default` when left blank."""
+        raise NotImplementedError
 
-    def secret(self, question: str) -> str: ...
+    def secret(self, question: str) -> str:
+        """A hidden answer to `question`; blank means skip."""
+        raise NotImplementedError
 
 
 @dataclass

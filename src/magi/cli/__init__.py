@@ -173,9 +173,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if args.action == "show":
                     return config_cmd.cmd_show(out)
                 return config_cmd.cmd_get(args.key, out)
-            case _:
-                parser.print_help(out)
-                return 0
+        parser.print_help(out)  # no command given
+        return 0
     except ConfigFileError as exc:
         sys.stderr.write(f"magi: {exc}\n")
         return 2
