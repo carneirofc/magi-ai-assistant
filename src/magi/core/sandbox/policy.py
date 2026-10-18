@@ -27,13 +27,17 @@ _FORBIDDEN_WORDS = {
     "sudoedit",
     "runuser",
 }
+# Written so no input can backtrack catastrophically (the policy judges
+# model-written text): `[a-eg-qs-zA-Z]*[rf]` / `[0-6]*7` stop at the *first*
+# r|f / 7, and the fork bomb takes the first `|` then the first `&` after it —
+# the same strings as `[a-zA-Z]*[rf]`, `[0-7]*7`, `.*\|.*&`, one way to match.
 _FORBIDDEN_PATTERNS = [
-    re.compile(r"\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+(/|/\*|~|~/|\$HOME)(\s|$)"),
+    re.compile(r"\brm\s+(-[a-eg-qs-zA-Z]*[rf][a-zA-Z]*\s+)+(/|/\*|~|~/|\$HOME)(\s|$)"),
     re.compile(r"\bdd\b.*\bof=/dev/"),
     re.compile(r">\s*/dev/(sd|nvme|hd|mmcblk)"),
-    re.compile(r":\s*\(\s*\)\s*\{.*\|.*&.*\}"),  # fork bomb
+    re.compile(r":\s*\(\s*\)\s*\{[^|\n]*\|[^&\n]*&.*\}"),  # fork bomb
     re.compile(r"\b(curl|wget)\b[^|]*\|\s*(ba|z|da)?sh\b"),  # pipe to shell
-    re.compile(r"\bchmod\s+-R\s+[0-7]*7[0-7]*\s+/(\s|$)"),
+    re.compile(r"\bchmod\s+-R\s+[0-6]*7[0-7]*\s+/(\s|$)"),
 ]
 _DANGEROUS_WORDS = {
     "rm",

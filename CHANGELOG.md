@@ -206,6 +206,14 @@ All notable changes to **magi** are documented here. The format follows
 - Disabled skills were still reachable through `skill_view` / `skill_patch`, and
   `skill_create` accepted a name owned by a Python skill.
 
+### Security
+
+- The `run_command` policy's forbidden patterns (`rm -rf /`, `chmod -R 777 /`,
+  fork bomb) backtracked exponentially or polynomially on crafted commands —
+  `rm` followed by a few dozen `-ff` took seconds, then minutes — stalling the
+  approval path. They are rewritten to match exactly the same strings without
+  backtracking.
+
 ## [0.4.0] - 2026-07-21
 
 ### Security

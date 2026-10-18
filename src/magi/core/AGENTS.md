@@ -43,7 +43,9 @@ layer a persona reuses unchanged.
   the process env reaches a command. `policy.classify` unwraps wrappers
   (`env`, `nice`, `xargs`, …) and judges `sh -c` / `eval` / `find -exec` /
   substitution bodies recursively — a new way to run a nested command must
-  be unwrapped there too. See ADR 0007.
+  be unwrapped there too. Policy regexes judge model-written text, so each
+  must have one way to match (no nested/overlapping quantifiers) — pin a
+  rewrite against the old pattern in `test_sandbox.py`. See ADR 0007.
 - **Skills library (`skills_fs.py`)**: SKILL.md parsing, discovery, and
   atomic writes — pure IO; approved `skill` proposals (`evolution.py`) land
   through `write_skill`, beside the existing skill (`find_skill_dir`) and only

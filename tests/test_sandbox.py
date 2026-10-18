@@ -2,6 +2,9 @@
 
 import json
 import os
+import random
+import re
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,6 +17,7 @@ from magi.core.memory.store import FileMemoryStore
 from magi.core.sandbox import ApprovalStore, ExecResult, SandboxService, classify, parse_approval
 from magi.core.sandbox.docker_backend import container_spec
 from magi.core.sandbox.local_backend import LocalBackend
+from magi.core.sandbox.policy import _FORBIDDEN_PATTERNS
 from magi.core.sandbox.service import ApprovalMode, workspace_name
 
 # --- policy ------------------------------------------------------------------------
@@ -78,6 +82,68 @@ from magi.core.sandbox.service import ApprovalMode, workspace_name
     ],
 )
 def test_classify(command, verdict):
+    assert classify(command) == verdict
+
+
+@pytest.mark.parametrize(
+    ("command", "verdict"),
+    [
+        # each of these took seconds (or forever) with the old backtracking patterns
+        ("rm " + "-ff " * 5000 + "x", "dangerous"),
+        ("rm " + "-ff " * 5000 + "/", "forbidden"),
+        ("chmod -R " + "7" * 20_000 + " x", "dangerous"),
+        ("chmod -R " + "7" * 20_000 + " /", "forbidden"),
+        (":(){ " + "|&" * 5000, "safe"),
+        (":(){ " + "|&" * 5000 + "}", "forbidden"),
+    ],
+)
+def test_classify_pathological_input_is_fast(command, verdict):
+    start = time.perf_counter()
+    assert classify(command) == verdict
+    assert time.perf_counter() - start < 1.0
+
+
+# The forbidden patterns as they were before the backtracking-safe rewrite: the
+# rewrite must match exactly the same strings.
+_REFERENCE_PATTERNS = {
+    0: r"\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+(/|/\*|~|~/|\$HOME)(\s|$)",
+    3: r":\s*\(\s*\)\s*\{.*\|.*&.*\}",
+    5: r"\bchmod\s+-R\s+[0-7]*7[0-7]*\s+/(\s|$)",
+}
+_PATTERN_ALPHABETS = {
+    0: ["rm ", "-", "$HOME", *"rfRFa- /~*x\t"],
+    3: [":(){", *":(){}|& \nx"],
+    5: ["chmod -R ", *"0767 /x\t"],
+}
+
+
+@pytest.mark.parametrize("index", sorted(_REFERENCE_PATTERNS))
+def test_forbidden_patterns_match_the_reference(index):
+    reference = re.compile(_REFERENCE_PATTERNS[index])
+    rewritten = _FORBIDDEN_PATTERNS[index]
+    alphabet = _PATTERN_ALPHABETS[index]
+    rng = random.Random(index)
+    for _ in range(20_000):
+        text = "".join(rng.choices(alphabet, k=rng.randint(0, 10)))
+        assert bool(rewritten.search(text)) == bool(reference.search(text)), text
+
+
+@pytest.mark.parametrize(
+    ("command", "verdict"),
+    [
+        ("rm -fr /", "forbidden"),
+        ("rm -v -rf /*", "forbidden"),
+        ("rm -Rf ~/", "forbidden"),
+        ("rm -fv notes", "dangerous"),
+        ("chmod -R 777 /", "forbidden"),
+        ("chmod -R 0777 /", "forbidden"),
+        ("chmod -R 644 /", "dangerous"),
+        ("chmod -R 777 ./site", "dangerous"),
+        (":(){ :|:& };:", "forbidden"),
+        (":() { :|: & }; :", "forbidden"),
+    ],
+)
+def test_forbidden_pattern_verdicts_unchanged(command, verdict):
     assert classify(command) == verdict
 
 
