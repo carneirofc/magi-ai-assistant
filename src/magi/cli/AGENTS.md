@@ -31,7 +31,7 @@ editing Python.
   call `configure()` with file data directly.
 - **Secrets never land in `config.yaml`** — the wizard writes them to `.env`.
 - **No command prints a secret's value**: `config show` / `config get` go
-  through `mask_secret` (set + length only, no characters); `get_dotted`
+  through `redact_secret` (set + length only, no characters); `get_dotted`
   resolves declared settings only; setup reports `.env` variable names.
 - **Doctor checks are pure over `Config`**; network probes go through
   `doctor.http_status` so tests replace it. A crashing check reports `fail`.

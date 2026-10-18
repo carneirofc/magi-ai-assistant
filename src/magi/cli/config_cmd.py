@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import TextIO
 
-from magi.core.config import config, mask_secret, secret_fields
+from magi.core.config import config, redact_secret, secret_fields
 from magi.core.config_file import (
     CONFIG_FILENAME,
     find_config_file,
@@ -41,7 +41,7 @@ def cmd_get(key: str, out: TextIO) -> int:
         out.write(f"unknown setting: {key}\n")
         return 2
     if key in secret_fields():
-        value = mask_secret(value if isinstance(value, str) else None)
+        value = redact_secret(value if isinstance(value, str) else None)
     out.write(f"{value}\n")
     return 0
 
