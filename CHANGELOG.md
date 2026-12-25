@@ -69,6 +69,11 @@ All notable changes to **magi** are documented here. The format follows
   dictation, TTS, quoting, branches, context meter, session rail) are
   unchanged, and `CompanionSurface` still works for the side-stage arrangement.
 
+### Fixed
+
+- **Biome pinned to 2.5.14 (web).** CI installs without the lockfile, so the
+  caret range picked up 2.6 and its new formatting failed the lint job.
+
 ## [0.4.0] - 2026-07-21
 
 ### Security
