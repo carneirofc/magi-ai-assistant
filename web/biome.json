@@ -23,6 +23,7 @@
     "indentWidth": 2,
     "lineWidth": 100
   },
+  "plugins": ["./lint/no-server-module-in-client.grit", "./lint/no-cast-parsed-json.grit"],
   "linter": {
     "enabled": true,
     "rules": {

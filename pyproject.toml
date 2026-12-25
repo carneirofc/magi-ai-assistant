@@ -150,6 +150,7 @@ include = [
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.0",
     "pre-commit>=4.2.0",
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
@@ -165,10 +166,8 @@ addopts = "-ra"
 target-version = "py314"
 line-length = 100
 
-# Lint + format are both enforced in CI and pre-commit. ANN401 bans typing.Any
-# (see the root AGENTS.md "Code Standards"); tests are exempt from annotations.
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "ANN"]
+select = ["E", "F", "I", "UP", "B", "ANN", "TID251", "TID253"]
 # The formatter owns line length; long prose strings are not worth wrapping.
 ignore = ["E501"]
 
@@ -176,9 +175,54 @@ ignore = ["E501"]
 "tests/**" = ["ANN"]
 "examples/**" = ["ANN"]
 "scripts/**" = ["ANN"]
+"scripts/check_comments.py" = ["TID251"]
+"src/magi/agent/model.py" = ["TID251"]
+"src/magi/desktop/**" = ["TID253"]
 
 [tool.ruff.format]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's dependency markers are meant to be call defaults.
 extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Query", "fastapi.Form"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+banned-module-level-imports = [
+    "PySide6",
+    "agno.tools.mcp",
+    "boto3",
+    "botocore",
+    "ddgs",
+    "git",
+    "mcp",
+    "pypdf",
+    "qdrant_client",
+]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.Any".msg = "Use a precise type, object, or magi.core.types.JsonValue."
+"json.load".msg = "Parse through pydantic: magi.core.types or a BaseModel."
+"json.loads".msg = "Parse through pydantic: magi.core.types or a BaseModel."
+"os.environ".msg = "Config is code-first; only secrets come from the environment, in magi/core/config.py."
+"os.getenv".msg = "Config is code-first; only secrets come from the environment, in magi/core/config.py."
+"pytest.mark.asyncio".msg = "asyncio_mode is auto; drop the marker."
+"agno.models.anthropic".msg = "Only magi/agent/model.py builds provider models."
+"agno.models.litellm".msg = "Only magi/agent/model.py builds provider models."
+"agno.models.ollama".msg = "Only magi/agent/model.py builds provider models."
+"agno.models.openai".msg = "Only magi/agent/model.py builds provider models."
+"anthropic".msg = "Only magi/agent/model.py builds provider models."
+"litellm".msg = "Only magi/agent/model.py builds provider models."
+"ollama".msg = "Only magi/agent/model.py builds provider models."
+"openai".msg = "Only magi/agent/model.py builds provider models."
+
+[tool.importlinter]
+root_package = "magi"
+
+[[tool.importlinter.contracts]]
+name = "Dependencies point down"
+type = "layers"
+layers = [
+    "magi.client | magi.desktop",
+    "magi.channels",
+    "magi.agent",
+    "magi.core",
+]

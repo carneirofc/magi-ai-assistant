@@ -1,14 +1,13 @@
 """Tests for the generic MCP registry (spec merge + failure containment) and
 the new capability tools: web_search gating, reminders, read_document."""
 
-import json
-
 import pytest
 
 from magi.core.config import config, configure
 from magi.core.memory import manager as manager_mod
 from magi.core.memory.manager import MemoryManager
 from magi.core.memory.store import FileMemoryStore
+from magi.core.types import JSON_OBJECT
 
 
 @pytest.fixture(autouse=True)
@@ -84,7 +83,7 @@ def test_operator_settings_store_mcp_roundtrip(tmp_path):
     assert stored == [{"name": "a", "url": "http://a"}]  # nameless entries dropped
 
     assert store.set_mcp([]) == []  # clearing removes the section
-    assert "mcp" not in json.loads(store.path.read_text(encoding="utf-8"))
+    assert "mcp" not in JSON_OBJECT.validate_json(store.path.read_bytes())
 
 
 # --- web search gating -----------------------------------------------------------

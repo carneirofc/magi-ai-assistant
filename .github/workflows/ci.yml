@@ -36,6 +36,12 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check .
 
+      - name: Import layers
+        run: uv run lint-imports --no-cache
+
+      - name: Comment check
+        run: uv run python scripts/check_comments.py
+
       - name: Tests
         run: uv run pytest -q
 
@@ -83,6 +89,9 @@ jobs:
 
       - name: Biome lint + format
         run: npx biome ci .
+
+      - name: Comment check
+        run: npm run lint:comments
 
       - name: Typecheck app + library
         run: |

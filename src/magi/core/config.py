@@ -25,7 +25,7 @@ load_dotenv()  # secrets only — see module docstring
 
 def _secret(name: str) -> str | None:
     """A dataclass default that reads a secret from the environment at startup."""
-    return field(default_factory=lambda: os.getenv(name) or None)
+    return field(default_factory=lambda: os.getenv(name) or None)  # noqa: TID251 — the one place secrets are read.
 
 
 def _mask(secret: str | None) -> str:

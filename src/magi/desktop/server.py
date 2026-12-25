@@ -182,7 +182,7 @@ class FrontendServer:
         app) and pin the loopback bind + port + production mode on top."""
         import os
 
-        env = dict(os.environ)
+        env = dict(os.environ)  # noqa: TID251 — the child inherits the parent environment.
         env["PORT"] = str(self._port)
         env["HOSTNAME"] = "127.0.0.1"  # loopback only — never a public interface
         env.setdefault("NODE_ENV", "production")
