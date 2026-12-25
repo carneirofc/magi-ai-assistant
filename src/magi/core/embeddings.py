@@ -57,7 +57,7 @@ def embed_text(text: str, *, model_id: str | None = None) -> list[float] | None:
     if not text.strip():
         return None
     try:
-        import litellm
+        import litellm  # noqa: TID251 — embeddings are not a chat model.
 
         routed, api_base, api_key = _route(model_id or config.embedding_model_id)
         resp = litellm.embedding(

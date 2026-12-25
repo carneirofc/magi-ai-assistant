@@ -121,21 +121,18 @@ def test_describe_current_discord_context_uses_live_ids(discord_context):
     assert "general" in _tool_text(result)
 
 
-@pytest.mark.asyncio
 async def test_list_recent_discord_messages_returns_concrete_message_ids(discord_context):
     result = await list_recent_discord_messages.entrypoint(limit=2)
     assert '"message_id": "20"' in _tool_text(result)
     assert '"message_id": "30"' in _tool_text(result)
 
 
-@pytest.mark.asyncio
 async def test_delete_discord_message_deletes_from_current_channel(discord_context):
     result = await delete_discord_message.entrypoint(message_id="20")
     assert "Deleted message 20" in _tool_text(result)
     assert discord_context._messages[20].deleted is True
 
 
-@pytest.mark.asyncio
 async def test_delete_discord_messages_bulk_deletes_each_id(discord_context):
     result = await delete_discord_messages.entrypoint(message_ids=["10", "30"])
     assert "Deleted 2 message(s)" in _tool_text(result)
@@ -144,7 +141,6 @@ async def test_delete_discord_messages_bulk_deletes_each_id(discord_context):
     assert discord_context._messages[20].deleted is False
 
 
-@pytest.mark.asyncio
 async def test_delete_recent_discord_messages_skips_current_request_and_deletes_count(
     discord_context,
 ):
@@ -154,7 +150,6 @@ async def test_delete_recent_discord_messages_skips_current_request_and_deletes_
     assert discord_context._messages[20].deleted is True
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("tool", "kwargs"),
     [

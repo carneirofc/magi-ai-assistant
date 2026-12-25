@@ -16,6 +16,7 @@ import { useMemo, useState } from "react";
 
 import type { ConfigFieldState, ConfigKey, ConfigState } from "../lib/runtime-config";
 import { ConfigStateSchema } from "../lib/runtime-config-schema";
+import { ErrorBodySchema } from "../lib/wire-schemas";
 
 const GROUP_LABELS: Record<ConfigFieldState["group"], string> = {
   connection: "Backend connection",
@@ -108,7 +109,7 @@ export function ConnectionSettingsEditor({ initial }: { initial: ConfigState }) 
     });
     setBusy(false);
     if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      const body = ErrorBodySchema.catch({}).parse(await res.json().catch(() => ({})));
       setError(body.error ?? `Request failed (${res.status}).`);
       return;
     }

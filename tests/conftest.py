@@ -8,4 +8,4 @@ read from the environment — pin the one the model tests assert on *before*
 
 import os
 
-os.environ["LITELLM_MASTER_KEY"] = "test-key"
+os.environ["LITELLM_MASTER_KEY"] = "test-key"  # noqa: TID251 — must precede the config import.
