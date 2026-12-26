@@ -121,6 +121,21 @@ class RequiresConfirmationView(discord.ui.View):
         log_warning("Agent Timeout Error")
 
 
+def _can_manage_messages(author: object, target: object) -> bool:
+    """Whether the person asking could delete others' messages here themselves.
+    In a DM the bot can only delete its own, so the answer is always yes."""
+    if isinstance(target, discord.DMChannel):
+        return True
+    if isinstance(target, (discord.TextChannel, discord.Thread)) and isinstance(
+        author, discord.Member
+    ):
+        try:
+            return target.permissions_for(author).manage_messages
+        except discord.ClientException:
+            return False
+    return False
+
+
 class DiscordClient:
     # The gateway's namespace for this adapter's user ids (see
     # magi.channels.gateway.scoped_user_id / PlatformAdapter, ADR 0003).
@@ -392,6 +407,7 @@ class DiscordClient:
             user_id=str(message_user_id),
             username=message_user,
             channel=target,
+            can_manage_messages=_can_manage_messages(message.author, target),
         )
 
     def _build_additional_context(self, context: DiscordRunContext) -> str:

@@ -210,6 +210,10 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **Discord delete tools check the person asking.** They used the bot's
+  permission only, so any member could have it delete other people's messages;
+  the requester now needs Manage Messages in that channel. Telegram no longer
+  downloads attachments from users outside `telegram_allowed_users`.
 - **Credentials are masked in logs and config listings.** Tool-call logs
   printed `http_request` headers and bodies, and the startup banner, `magi
   config show` and `config get` printed MCP `headers`/`env` values and URL
