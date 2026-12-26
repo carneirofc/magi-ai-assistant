@@ -13,6 +13,7 @@ from pathlib import Path
 
 from docker.errors import DockerException
 from docker.models.containers import Container
+from docker.types import LogConfig
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ReadTimeout
 
@@ -65,6 +66,7 @@ def container_spec(
 
 class DockerBackend:
     name = "docker"
+    isolated = True
 
     def __init__(
         self,
@@ -110,6 +112,7 @@ class DockerBackend:
             mem_limit=spec.mem_limit,
             pids_limit=spec.pids_limit,
             nano_cpus=spec.nano_cpus,
+            log_config=LogConfig(type="json-file", config={"max-size": "8m", "max-file": "1"}),
             detach=True,
         )
         timed_out = False

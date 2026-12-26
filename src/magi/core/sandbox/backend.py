@@ -17,6 +17,7 @@ class ExecBackend(Protocol):
     """Runs one shell command inside a per-user workspace directory."""
 
     name: str
+    isolated: bool  # whether a command is kept away from the host
 
     def run(self, command: str, *, workspace: Path, timeout: float) -> ExecResult:
         """Run `command` in `workspace`, killing it after `timeout` seconds."""

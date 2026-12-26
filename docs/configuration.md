@@ -118,7 +118,7 @@ Defaults shown are the engine defaults; the repo's `magi.yaml` overrides several
 
 | Field | Default | Notes |
 |---|---|---|
-| `sandbox.backend` | `off` | `docker` (hardened throwaway container) \| `local` (no isolation) \| `off` |
+| `sandbox.backend` | `off` | `docker` (hardened throwaway container) \| `local` (no isolation: only known read-only commands skip approval) \| `off` |
 | `sandbox.approval` | `dangerous` | `always` (every command) \| `dangerous` (risky ones) \| `deny_dangerous` (risky ones refused) |
 | `sandbox.allowed_users` | `[]` | Scoped ids that may run commands (`discord:123`, `telegram:42`, `api:me`); empty = nobody |
 | `sandbox.timeout_seconds` | `60` | Per command |

@@ -210,6 +210,11 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **`sandbox.backend: local` asks before running programs.** Only an allowlist
+  of read-only commands (`ls`, `cat`, `grep`, …) runs without `/approve`;
+  interpreters, build tools and anything unknown now wait, because nothing
+  isolates them from the host. The `docker` backend is unchanged. Command
+  output is bounded before it is read into memory on both backends.
 - **Every tool that loads a given URL shares one SSRF guard**
   (`core/safe_fetch.py`). `http_*` checked only the first URL and the media,
   vision, storage and Discord fetchers checked none; now each redirect hop is

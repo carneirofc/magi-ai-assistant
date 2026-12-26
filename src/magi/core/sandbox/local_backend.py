@@ -1,14 +1,17 @@
 """Run commands as this user, in the workspace directory — no isolation.
 
-Only for a trusted single-operator machine (`magi doctor` warns). It still
-scrubs the environment (no secrets reach the command), caps file size and CPU
-time, kills the whole process group on timeout, and caps output.
+Only for a trusted single-operator machine (`magi doctor` warns). Only known
+read-only commands run without approval here (`policy.classify_unisolated`). It
+still scrubs the environment (no secrets reach the command), caps file size and CPU
+time, kills the whole process group when the command ends, and caps output.
 """
 
+import contextlib
 import os
 import resource
 import signal
 import subprocess
+import tempfile
 from pathlib import Path
 
 from magi.core.sandbox.backend import ExecResult, cap_output
@@ -26,6 +29,7 @@ def scrubbed_env(workspace: Path) -> dict[str, str]:
 
 class LocalBackend:
     name = "local"
+    isolated = False
 
     def __init__(self, output_limit: int) -> None:
         self.output_limit = output_limit
@@ -38,23 +42,28 @@ class LocalBackend:
             resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
             resource.setrlimit(resource.RLIMIT_FSIZE, (_MAX_FILE_BYTES, _MAX_FILE_BYTES))
 
-        proc = subprocess.Popen(
-            ["bash", "-c", command],
-            cwd=workspace,
-            env=scrubbed_env(workspace),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,  # own process group, killed as a whole
-            preexec_fn=limits,  # noqa: PLW1509 — rlimits must be set in the child
-        )
-        try:
-            raw, _ = proc.communicate(timeout=timeout)
-            timed_out = False
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            raw, _ = proc.communicate()
-            timed_out = True
+        with tempfile.TemporaryFile() as output:
+            proc = subprocess.Popen(
+                ["bash", "-c", command],
+                cwd=workspace,
+                env=scrubbed_env(workspace),
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,  # own process group, killed as a whole
+                preexec_fn=limits,  # noqa: PLW1509 — rlimits must be set in the child
+            )
+            try:
+                proc.wait(timeout=timeout)
+                timed_out = False
+            except subprocess.TimeoutExpired:
+                timed_out = True
+            finally:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+            output.seek(0)
+            raw = output.read()
         text, truncated = cap_output(raw.decode("utf-8", errors="replace"), self.output_limit)
         return ExecResult(
             exit_code=proc.returncode if not timed_out else -9,

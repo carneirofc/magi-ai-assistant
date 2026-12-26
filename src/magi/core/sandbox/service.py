@@ -17,7 +17,7 @@ from typing import Literal
 from magi.core.log import log_warning
 from magi.core.sandbox.approvals import ApprovalStore
 from magi.core.sandbox.backend import ExecBackend, ExecResult
-from magi.core.sandbox.policy import Verdict, classify
+from magi.core.sandbox.policy import Verdict, classify, classify_unisolated
 
 type ApprovalMode = Literal["always", "dangerous", "deny_dangerous"]
 _APPROVAL_RE = re.compile(r"^\s*[/!](approve|deny)\s+([0-9a-f]{6})\s*$", re.IGNORECASE)
@@ -89,8 +89,11 @@ class SandboxService:
     def workspace(self, user_id: str) -> Path:
         return self.workspace_root / workspace_name(user_id)
 
+    def _judge(self, command: str) -> Verdict:
+        return classify(command) if self.backend.isolated else classify_unisolated(command)
+
     def request(self, *, user_id: str, session_id: str, command: str) -> ExecOutcome:
-        verdict = classify(command)
+        verdict = self._judge(command)
         if user_id not in self.allowed_users:
             return self._refuse(user_id, command, verdict, "this user may not run commands")
         if verdict == "forbidden":
@@ -112,7 +115,7 @@ class SandboxService:
         pending = self.approvals.take(approval_id, user_id=user_id)
         if pending is None:
             return None
-        verdict = classify(pending.command)
+        verdict = self._judge(pending.command)
         if not approve:
             self._audit(user_id, pending.command, verdict, "denied", approval_id=approval_id)
             return ExecOutcome(
