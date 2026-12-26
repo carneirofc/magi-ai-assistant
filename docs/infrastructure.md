@@ -79,6 +79,14 @@ docker compose --profile qdrant up -d
 docker compose --profile s3 --profile litellm up -d
 ```
 
+Ports are published on `127.0.0.1` only. `MAGI_BIND=0.0.0.0` opens magi and the
+web UI to the network: set `API_AUTH_TOKEN`, `ADMIN_AUTH_TOKEN` and
+`ADMIN_PASSWORD` first, and drop `api_allow_unauthenticated` from
+`docker/magi.docker.yaml`. `BACKEND_BIND` does the same for the backends; they
+ship with default credentials (Qdrant and Prometheus have none), so change those
+before opening them. A container of another project that reaches Qdrant through
+`host.docker.internal` needs `BACKEND_BIND` set to the Docker bridge address.
+
 Long-running services carry healthchecks, so `depends_on` waits for real
 readiness.
 
@@ -101,7 +109,9 @@ The container runs `magi run -c magi.yaml -c docker/magi.docker.yaml`: the same
 config file plus a container overlay (bind `0.0.0.0`, reach the host's
 `llama-server` via `host.docker.internal`). All channels in `channels.enabled`
 share one process. `./data` is volume-mounted (db, memory files, byte archive,
-and `MAGI_HOME`), and secrets come from `.env`.
+and `MAGI_HOME`), and secrets come from `.env`. The container keeps only the
+capabilities it needs to write a `./data` it does not own; to run it without root,
+`chown -R 1000:1000 data` once and set `MAGI_USER=1000:1000`.
 
 ## Object storage (byte archive)
 

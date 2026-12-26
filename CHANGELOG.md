@@ -210,6 +210,12 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **Compose publishes every port on `127.0.0.1`.** Postgres, Qdrant, MinIO,
+  RustFS, LiteLLM and Prometheus were reachable from the network with default
+  or no credentials. `MAGI_BIND` opens magi and the web UI, `BACKEND_BIND` the
+  backends. The magi containers drop all but two capabilities and take
+  `MAGI_USER`; the web container runs as `node` and no longer receives the
+  whole `.env`. The container overlay reaches Qdrant by service name.
 - A user or session id of `..` can no longer point the memory store outside
   that user's directory, and the operator settings file (MCP credentials) is
   written with mode 0600.
