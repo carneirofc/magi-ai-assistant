@@ -4,6 +4,7 @@
 // so an exported chat reads like the conversation on screen; JSON is the raw
 // stored repository, branches and all.
 
+import { safeFilename } from "./export-filename";
 import { LooseThreadSchema } from "./wire-schemas";
 
 type StoredMessage = {
@@ -72,15 +73,6 @@ function download(filename: string, mime: string, body: string): void {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-function safeFilename(title: string): string {
-  return (
-    title
-      .replace(/[^\w\d-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40) || "chat"
-  );
 }
 
 /** Download one session's transcript. Resolves false when the session has no

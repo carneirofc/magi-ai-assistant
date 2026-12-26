@@ -115,7 +115,7 @@ export const CONFIG_FIELDS: ConfigField[] = [
     label: "Chat history directory",
     group: "app",
     apply: "restart",
-    help: "Where chat transcripts are stored on disk. Blank = the OS temp dir (wiped on reboot).",
+    help: "Where chat transcripts are stored on disk. Blank = ~/.magi/web/chat-history.",
   },
   {
     key: "chatBlobDir",
@@ -124,7 +124,7 @@ export const CONFIG_FIELDS: ConfigField[] = [
     label: "Chat blob directory",
     group: "app",
     apply: "restart",
-    help: "Where inline chat media is stored on disk. Blank = the OS temp dir. Ignored when S3 blob storage is configured.",
+    help: "Where inline chat media is stored on disk. Blank = ~/.magi/web/chat-blobs. Ignored when S3 blob storage is configured.",
   },
 ];
 

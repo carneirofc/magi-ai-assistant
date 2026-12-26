@@ -4,26 +4,24 @@
 //
 // Where: `CHAT_HISTORY_DIR` when set (a durable path — history and transcript
 // search then survive reboots; the companion deployments want this), else the
-// OS temp dir (deliberately ephemeral: a scratch playground store).
+// private ~/.magi/web/chat-history ($MAGI_HOME replaces ~/.magi).
 //
 // Import this ONLY from route handlers / server components — it touches the filesystem.
 
 import "server-only";
 
 import { promises as fs } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import type { z } from "zod";
 import { getConfigValue } from "./runtime-config";
+import { defaultStorageDir, PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from "./storage-dir";
 import { LooseThreadSchema } from "./wire-schemas";
 
-// Resolved once at module load (file override → CHAT_HISTORY_DIR → OS temp dir):
+// Resolved once at module load (file override → CHAT_HISTORY_DIR → ~/.magi/web/chat-history):
 // the location is read at startup, so a Settings change here is restart-required —
 // the editor flags this field accordingly. See runtime-config.ts.
 const configuredDir = getConfigValue("chatHistoryDir");
-const DIR = configuredDir
-  ? path.resolve(configuredDir)
-  : path.join(os.tmpdir(), "magi-chat-history");
+const DIR = configuredDir ? path.resolve(configuredDir) : defaultStorageDir("chat-history");
 
 /** A safe filename for a session id, or null if the id looks unsafe. Session ids
  * are `web-<uuid>` / `oai-<hex>` — a conservative charset with no path separators,
@@ -48,8 +46,8 @@ export async function readThread(sessionId: string): Promise<unknown | null> {
 export async function writeThread(sessionId: string, data: unknown): Promise<boolean> {
   const name = safeName(sessionId);
   if (!name) return false;
-  await fs.mkdir(DIR, { recursive: true, mode: 0o700 });
-  await fs.writeFile(path.join(DIR, name), JSON.stringify(data), "utf8");
+  await fs.mkdir(DIR, { recursive: true, mode: PRIVATE_DIR_MODE });
+  await fs.writeFile(path.join(DIR, name), JSON.stringify(data), { mode: PRIVATE_FILE_MODE });
   return true;
 }
 

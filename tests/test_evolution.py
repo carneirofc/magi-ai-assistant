@@ -98,6 +98,17 @@ def test_reject_applies_nothing(tmp_path):
     assert store.decide("unknown-id", approve=True) is None
 
 
+def test_a_proposal_id_cannot_name_a_file_outside_the_queue(tmp_path):
+    store = _store(tmp_path)
+    p = store.propose("prompt", "greet.md", "Something else entirely.", "r", source="lead")
+    outside = store.proposals_dir.parent / "planted.json"
+    outside.write_text(p.to_json())
+
+    assert store.get("../planted") is None
+    assert store.get(str(outside.with_suffix(""))) is None
+    assert store.get(p.id) == p
+
+
 def test_approved_tool_recipe_lands_and_loads(tmp_path):
     from magi.agent.tools.recipes import build_recipe_tools
 

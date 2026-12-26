@@ -2,7 +2,7 @@
 // LocalRuntime keeps the visible transcript in memory only — switching sessions or
 // reloading wipes it. This ThreadHistoryAdapter mirrors the transcript to the SERVER
 // (via the BFF at /api/chat/history/<sessionId>), which stores it on disk under the
-// OS temp dir — transcripts carry inline image bytes and don't fit localStorage.
+// ~/.magi/web — transcripts carry inline image bytes and don't fit localStorage.
 //
 // The runtime calls `load()` on mount to rehydrate and `append()` as each message
 // reaches a terminal status. One adapter instance is bound to one session id.

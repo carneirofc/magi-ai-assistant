@@ -72,6 +72,7 @@ ProposalStatus = Literal["pending", "approved", "rejected"]
 _TARGET_RE = re.compile(r"^[a-z0-9_\-]+(/[a-z0-9_\-]+)*\.md$")
 # Tool recipe names are bare slugs.
 _TOOL_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,40}$")
+_PROPOSAL_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 # The one target a persona proposal has (the global persona note).
 PERSONA_TARGET = "persona.md"
@@ -227,6 +228,8 @@ class EvolutionStore:
         return out
 
     def get(self, proposal_id: str) -> Proposal | None:
+        if not _PROPOSAL_ID_RE.fullmatch(proposal_id):
+            return None
         path = self.proposals_dir / f"{proposal_id}.json"
         return self._read(path) if path.is_file() else None
 
