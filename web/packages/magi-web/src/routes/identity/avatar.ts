@@ -5,6 +5,7 @@
 // aliases the avatar) — same versioned-URL caching, keyed per mood.
 
 import { fetchIdentityAvatar } from "../../lib/chat-api";
+import { servedMediaHeaders } from "../../lib/served-media";
 
 export async function GET(request: Request) {
   const mood = new URL(request.url).searchParams.get("mood") ?? undefined;
@@ -14,10 +15,7 @@ export async function GET(request: Request) {
   }
   return new Response(res.body, {
     status: 200,
-    headers: {
-      "Content-Type": res.headers.get("Content-Type") ?? "application/octet-stream",
-      // Keyed by ?v=<version> at the call site, so this is safe to cache hard.
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
+    // Keyed by ?v=<version> at the call site, so safe to cache hard.
+    headers: servedMediaHeaders(res.headers.get("Content-Type") ?? ""),
   });
 }

@@ -210,6 +210,14 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **The web UI refuses writes from other sites and serves uploads as passive
+  files.** `@carneirofc/magi-web` 0.10.0: the middleware rejects cross-origin
+  state changes, and without `ADMIN_PASSWORD` also host names that are not
+  local (`WEB_TRUSTED_HOSTS` adds your own). Blobs, avatars and expressions are
+  only shown inline when they are raster images, audio or video. Sign-in
+  compares in constant time and slows down after repeated failures; saved
+  settings and chat history are readable by their owner only. The app sends a
+  Content-Security-Policy and related headers.
 - **Compose publishes every port on `127.0.0.1`.** Postgres, Qdrant, MinIO,
   RustFS, LiteLLM and Prometheus were reachable from the network with default
   or no credentials. `MAGI_BIND` opens magi and the web UI, `BACKEND_BIND` the

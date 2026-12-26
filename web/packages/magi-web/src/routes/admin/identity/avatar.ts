@@ -11,6 +11,7 @@ import {
   putIdentityAvatar,
 } from "../../../lib/admin-api";
 import { invalidBody, readJsonBody } from "../../../lib/route-body";
+import { servedMediaHeaders } from "../../../lib/served-media";
 
 export async function GET() {
   const res = await fetchIdentityAvatar();
@@ -19,11 +20,8 @@ export async function GET() {
   }
   return new Response(res.body, {
     status: 200,
-    headers: {
-      "Content-Type": res.headers.get("Content-Type") ?? "application/octet-stream",
-      // Busted by ?v=<version> at the call site → safe to cache hard.
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
+    // Keyed by ?v=<version> at the call site, so safe to cache hard.
+    headers: servedMediaHeaders(res.headers.get("Content-Type") ?? ""),
   });
 }
 

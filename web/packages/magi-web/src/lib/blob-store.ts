@@ -55,7 +55,7 @@ class LocalFileBlobStore implements BlobStore {
   async put(bytes: Buffer, mimeType: string): Promise<string> {
     const id = blobId(bytes);
     const { bin, meta } = this.paths(id);
-    await fs.mkdir(this.dir, { recursive: true });
+    await fs.mkdir(this.dir, { recursive: true, mode: 0o700 });
     // Content-addressed → identical bytes already on disk need no rewrite.
     try {
       await fs.access(bin);

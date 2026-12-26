@@ -21,21 +21,30 @@ function b64url(bytes: ArrayBuffer): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function hmac(data: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
+function fromB64url(text: string): Uint8Array<ArrayBuffer> | null {
+  try {
+    return Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
+      c.charCodeAt(0),
+    );
+  } catch {
+    return null;
+  }
+}
+
+function hmacKey(): Promise<CryptoKey> {
+  return crypto.subtle.importKey(
     "raw",
     enc.encode(secret()),
     { name: "HMAC", hash: "SHA-256" },
     false,
-    ["sign"],
+    ["sign", "verify"],
   );
-  return b64url(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
 }
 
 /** A signed session token valid for TTL_SECONDS. */
 export async function signSession(): Promise<string> {
   const exp = String(Math.floor(Date.now() / 1000) + TTL_SECONDS);
-  const sig = await hmac(exp);
+  const sig = b64url(await crypto.subtle.sign("HMAC", await hmacKey(), enc.encode(exp)));
   return `${exp}.${sig}`;
 }
 
@@ -44,9 +53,10 @@ export async function verifySession(token: string | undefined): Promise<boolean>
   if (!token) return false;
   const [exp, sig] = token.split(".");
   if (!exp || !sig) return false;
-  const expected = await hmac(exp);
-  // Length-equal compare; values are our own base64url, so a plain === is fine here.
-  if (sig !== expected) return false;
+  const signature = fromB64url(sig);
+  if (!signature) return false;
+  const genuine = await crypto.subtle.verify("HMAC", await hmacKey(), signature, enc.encode(exp));
+  if (!genuine) return false;
   return Number(exp) > Math.floor(Date.now() / 1000);
 }
 

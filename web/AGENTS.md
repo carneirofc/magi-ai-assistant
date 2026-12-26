@@ -18,6 +18,13 @@ The MAGI web frontend. An npm workspace with two products:
   knowledge) and the `chat-api` (`CHAT_API_URL` + `API_AUTH_TOKEN`, the running
   team, SSE). Neither token may ever reach the browser; never expose the Python APIs
   publicly. See [ADR 0002](../docs/adr/0002-admin-interface-for-memory-and-knowledge.md).
+- **Requests are screened before the session.** `lib/request-guard.ts` refuses
+  writes caused by another origin, and an open tool refuses public host names
+  (`WEB_TRUSTED_HOSTS`). Stored bytes are served through `servedMediaHeaders`
+  (`lib/served-media.ts`), never with their raw type. Response headers (CSP, …)
+  are app policy in `next.config.mjs`: scripts stay `'unsafe-inline'` because a
+  nonce would make every page dynamic, and images stay open to any host because
+  replies embed remote pictures.
 - **All secrets are server-side only** — the config vars in `README.md` are never
   shipped to the browser.
 - **`api-types.ts` and `api-schemas.ts` are generated** (in
@@ -42,8 +49,9 @@ The MAGI web frontend. An npm workspace with two products:
 # Verification
 
 From `web/`: `npm run lint`, `npm run typecheck` (app), and
-`npm run typecheck -w @carneirofc/magi-web` (library). There is no separate test
-suite; lint + typecheck are the gate.
+`npm run typecheck -w @carneirofc/magi-web` (library). `npm test`
+runs the few `node --test` files in `packages/magi-web/test/` (dependency-free
+modules only).
 
 # Child Index
 

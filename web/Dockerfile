@@ -34,7 +34,6 @@ ENV NODE_ENV=production \
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-# Next writes its cache under .next; the settings page writes ../data/web-config.json.
 RUN mkdir -p /data .next/cache && chown -R node:node /data .next/cache
 USER node
 EXPOSE 3000
