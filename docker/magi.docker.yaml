@@ -9,5 +9,4 @@ admin_host: 0.0.0.0
 # .env before publishing it wider, and remove this line.
 api_allow_unauthenticated: true
 llamacpp_base_url: http://host.docker.internal:8888/v1
-# The compose `qdrant` service; its host port is loopback-only.
 qdrant_url: http://qdrant:6333

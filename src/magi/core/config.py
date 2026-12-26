@@ -328,8 +328,6 @@ class Config(BaseModel):
     # loopback hosts. Flip to True only for a deployment that must reach a local
     # service on purpose (keep the bind trusted). ---
     http_allow_private_hosts: bool = False
-    # Narrower than the switch above: single local services the fetch tools may
-    # reach, as origins, e.g. ["http://127.0.0.1:8188"].
     http_trusted_origins: list[str] = Field(default_factory=list)
 
     # --- Context-size monitoring. We can't perfectly count provider tokens, so
@@ -551,15 +549,8 @@ class Config(BaseModel):
     # "*" only covers loopback origins: no token means nothing else would stop
     # a web page from calling the API.
     api_cors_origins: list[str] = Field(default_factory=list)
-    # A tokenless API/admin answers to IP addresses, bare machine names and
-    # private suffixes (.local, .lan, ...). List any public DNS name (a reverse
-    # proxy's) it should answer to as well; a token lifts the check.
     api_trusted_hosts: list[str] = Field(default_factory=list)
-    # Binding the API or admin beyond loopback needs its token. Set this to run
-    # without one anyway, e.g. in a container whose port is published on
-    # loopback only.
     api_allow_unauthenticated: bool = False
-    # Largest request body either surface accepts (base64 attachments included).
     api_max_body_bytes: int = Field(default=DEFAULT_MAX_BODY_BYTES, gt=0)
 
     # --- Admin service (magi/channels/admin). An operator-only tool to view and

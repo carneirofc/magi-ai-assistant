@@ -23,7 +23,6 @@ _MAPPING: Final = TypeAdapter(dict[object, object])
 _SEQUENCE: Final = TypeAdapter(list[object])
 _URL_USERINFO: Final = re.compile(r"(\b[a-z][a-z0-9+.-]{0,20}://)[^\s/@?#]+@", re.IGNORECASE)
 _AUTH_SCHEME: Final = re.compile(r"(\b(?:[Bb]earer|Basic)\s+)[\w.~+/=-]{8,}")
-# The name is matched whole and judged in code, so long runs stay linear.
 _QUOTED_PAIR: Final = re.compile(r"""(?<![\w-])([\w-]{1,64})(\\?["']\s*:\s*\\?["'])([^"'\\]+)""")
 _ASSIGNED_PAIR: Final = re.compile(r"""(?<![\w-])([\w-]{1,64})(=)([^&\s"'#]+)""")
 

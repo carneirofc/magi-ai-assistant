@@ -87,8 +87,6 @@ _DANGEROUS_WORDS = {
     "shred",
     "git",  # push/reset/clean — reviewed per command below for read-only forms
 }
-# What may run unasked with no isolation around it: commands that only read, or
-# create plain files, and that no option turns into running a program.
 _UNISOLATED_WORDS = {
     *("[", "basename", "cat", "cd", "cut", "date", "df", "diff", "dirname", "du", "echo"),
     *("false", "file", "find", "grep", "head", "id", "ls", "md5sum", "mkdir", "nl", "pwd"),

@@ -12,17 +12,11 @@
 #
 # Profiles combine: `--profile app --profile qdrant`. Bake optional extras into
 # the image with EXTRAS, e.g. EXTRAS="--extra telegram --extra semantic".
-#
-# Every port is published on 127.0.0.1. MAGI_BIND=0.0.0.0 opens magi and the web
-# UI to the network (set the tokens and ADMIN_PASSWORD first); BACKEND_BIND does
-# the same for the backends, whose default credentials must be changed before.
 
 x-no-new-privileges: &no-new-privileges
   security_opt:
     - no-new-privileges:true
 
-# magi's own containers run as root by default so an existing ./data stays
-# writable; set MAGI_USER=1000:1000 (after a chown) to drop that too.
 x-magi-confinement: &magi-confinement
   <<: *no-new-privileges
   user: ${MAGI_USER:-0:0}
@@ -320,9 +314,7 @@ services:
       - "${MAGI_BIND:-127.0.0.1}:3000:3000"
     environment:
       ADMIN_API_URL: "http://admin-api:8100"   # the admin-api, by service name
-      # Passed through from .env by name, so the web server never holds the model
-      # provider keys or bot tokens.
-      ADMIN_AUTH_TOKEN: ${ADMIN_AUTH_TOKEN:-}   # == admin-api's
+      ADMIN_AUTH_TOKEN: ${ADMIN_AUTH_TOKEN:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SESSION_SECRET: ${SESSION_SECRET:-}
       CHAT_API_URL: ${CHAT_API_URL:-}

@@ -1218,7 +1218,6 @@ def test_identity_advertises_the_mood_vocabulary(tmp_path):
     assert body["moods"] == list(config.mood_vocabulary)
 
 
-# --- tokenless access + MCP settings -----------------------------------------
 def test_tokenless_admin_refuses_foreign_web_pages():
     client = _client()
     path = "/admin/v1/knowledge/documents"

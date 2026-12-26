@@ -58,8 +58,6 @@ class DiscordRunContext:
     user_id: str
     username: str
     channel: DiscordChannel
-    # Whether the person asking may delete other people's messages here. The bot's
-    # own permission says nothing about theirs.
     can_manage_messages: bool = False
 
     def as_dict(self) -> dict[str, str | None]:
