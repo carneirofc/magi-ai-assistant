@@ -93,6 +93,8 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Changed
 
+- **CodeQL can be started by hand.** The workflow gained a `workflow_dispatch`
+  trigger, so a scan no longer has to wait for a push or the weekly run.
 - **Persona learning is operator-gated** (`persona_learning`, default
   `propose`). The persona is global, so a behaviour rule the curator draws from
   one user's turn now goes to the evolution queue as a `persona` proposal
