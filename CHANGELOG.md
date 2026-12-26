@@ -210,6 +210,11 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **Credentials are masked in logs and config listings.** Tool-call logs
+  printed `http_request` headers and bodies, and the startup banner, `magi
+  config show` and `config get` printed MCP `headers`/`env` values and URL
+  passwords. `core/redaction.py` masks them. The Discord client logs message
+  length instead of message text.
 - **`sandbox.backend: local` asks before running programs.** Only an allowlist
   of read-only commands (`ls`, `cat`, `grep`, …) runs without `/approve`;
   interpreters, build tools and anything unknown now wait, because nothing

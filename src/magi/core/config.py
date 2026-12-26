@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from magi.core.prompts import load_prompt
+from magi.core.redaction import redact
 from magi.core.types import JsonObject
 
 load_dotenv()  # ./.env, for back-compat; `load_secrets(home)` adds $MAGI_HOME/.env
@@ -652,7 +653,7 @@ class Config(BaseModel):
             elif name in prose and isinstance(value, str):
                 shown = f"<{len(value)} chars>"
             else:
-                shown = value
+                shown = redact(value)
             lines.append(f"{name} = {shown}")
         return lines
 

@@ -30,7 +30,8 @@ layer a persona reuses unchanged.
 # Work Guidance
 
 - **Logging in new code**: import `log_info` / `log_warning` from `core/log.py`
-  (typed wrappers over agno's logger) so strict typing stays clean.
+  (typed wrappers over agno's logger) so strict typing stays clean. Pass URLs,
+  arguments and config values through `redaction.redact` first.
 - **URLs from outside (`safe_fetch.py`)**: anything the model, a user, or a page
   can supply is loaded with `fetch`, never a bare httpx client. It checks and
   pins the address on every redirect hop and caps time and size; `vouched_origins`

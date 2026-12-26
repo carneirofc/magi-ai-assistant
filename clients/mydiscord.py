@@ -156,7 +156,6 @@ class DiscordClient:
         @self.client.event
         async def on_message(message: discord.Message) -> None:
             if message.author == self.client.user:
-                log_info(f"sent {message.content}")
                 return
 
             message_text = message.content
@@ -175,7 +174,7 @@ class DiscordClient:
             channel_kind = type(channel).__name__
             log_info(
                 f"message from {message_user} (id={message_user_id}) in {channel_kind} "
-                f"(id={getattr(channel, 'id', '?')}): {message_text!r} | url={message_url}"
+                f"(id={getattr(channel, 'id', '?')}): {len(message_text)} chars | url={message_url}"
             )
 
             # Resolve where to reply (`target`) and the session it belongs to.
@@ -187,8 +186,7 @@ class DiscordClient:
             )
             if target is None:
                 log_info(
-                    f"received {message.content!r} but not in a supported channel "
-                    f"({channel_kind}); ignoring"
+                    f"received a message, but not in a supported channel ({channel_kind}); ignoring"
                 )
                 return
 

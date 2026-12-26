@@ -34,6 +34,7 @@ from agno.utils.log import log_info, log_warning
 from pydantic import BaseModel, Field
 
 from magi.agent.tools.outputs import ToolOutput, fail, ok
+from magi.core.redaction import redact_text
 from magi.core.safe_fetch import BlockedAddressError, ResponseTooLargeError, fetch
 
 # Don't pull a huge payload into context. 2 MB covers any reasonable API/page
@@ -130,7 +131,7 @@ async def http_get(
         )
         resp.raise_for_status()
     except BlockedAddressError as exc:
-        log_warning(f"http_get: blocked {url} ({exc})")
+        log_warning(f"http_get: blocked {redact_text(url)} ({exc})")
         return fail(f"Refusing to fetch {url}: {exc}.", HttpGetData(url=url, reason=str(exc)))
     except ResponseTooLargeError as exc:
         return fail(
@@ -138,18 +139,18 @@ async def http_get(
             HttpGetData(url=url, status_code=exc.response.status_code, limit=exc.limit),
         )
     except httpx.HTTPStatusError as exc:
-        log_warning(f"http_get: HTTP {exc.response.status_code} for {url}")
+        log_warning(f"http_get: HTTP {exc.response.status_code} for {redact_text(url)}")
         return fail(
             f"Could not fetch {url}: HTTP {exc.response.status_code}",
             HttpGetData(url=url, status_code=exc.response.status_code),
         )
     except (httpx.HTTPError, httpx.InvalidURL) as exc:
-        log_warning(f"http_get: fetch failed for {url}: {exc}")
+        log_warning(f"http_get: fetch failed for {redact_text(url)}: {exc}")
         return fail(f"Could not fetch {url}: {exc}", HttpGetData(url=url))
 
     data = resp.content
     ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
-    log_info(f"http_get: fetched {len(data)} bytes ({ctype or 'unknown'}) from {url}")
+    log_info(f"http_get: fetched {len(data)} bytes ({ctype or 'unknown'}) from {redact_text(url)}")
     return ok(
         f"Fetched {url}.",
         HttpGetData(
@@ -257,7 +258,7 @@ async def http_request(
     req_headers = _normalize_headers(headers)
     content: bytes | None = body.encode("utf-8") if body is not None else None
     log_info(
-        f"http_request: {method} {url} "
+        f"http_request: {method} {redact_text(url)} "
         f"(headers={sorted(req_headers)}, body={len(content) if content else 0} bytes)"
     )
 
@@ -272,7 +273,7 @@ async def http_request(
             timeout_s=_FETCH_TIMEOUT_S,
         )
     except BlockedAddressError as exc:
-        log_warning(f"http_request: blocked {method} {url} ({exc})")
+        log_warning(f"http_request: blocked {method} {redact_text(url)} ({exc})")
         return fail(
             f"Refusing to call {url}: {exc}.",
             HttpRequestData(url=url, method=method, reason=str(exc)),
@@ -280,10 +281,12 @@ async def http_request(
     except ResponseTooLargeError as exc:
         resp, body_omitted = exc.response, True
     except (httpx.HTTPError, httpx.InvalidURL) as exc:
-        log_warning(f"http_request: {method} {url} failed: {exc}")
+        log_warning(f"http_request: {method} {redact_text(url)} failed: {exc}")
         return fail(f"Request to {url} failed: {exc}", HttpRequestData(url=url, method=method))
 
-    log_info(f"http_request: {method} {url} -> {resp.status_code} ({len(resp.content)} bytes)")
+    log_info(
+        f"http_request: {method} {redact_text(url)} -> {resp.status_code} ({len(resp.content)} bytes)"
+    )
     echoed_headers = {
         name: resp.headers.get(name) for name in _ECHO_HEADERS if resp.headers.get(name)
     }

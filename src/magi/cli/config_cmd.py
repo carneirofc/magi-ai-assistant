@@ -12,6 +12,7 @@ from magi.core.config_file import (
     parse_value,
     write_config_value,
 )
+from magi.core.redaction import redact_entry
 
 
 def target_file(explicit: Path | None) -> Path:
@@ -42,6 +43,8 @@ def cmd_get(key: str, out: TextIO) -> int:
         return 2
     if key in secret_fields():
         value = redact_secret(value if isinstance(value, str) else None)
+    else:
+        value = redact_entry(key.rsplit(".", 1)[-1], value)
     out.write(f"{value}\n")
     return 0
 

@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from magi.agent.tools.outputs import ToolOutput, fail, ok
 from magi.core.media import is_media_url_allowed, stage_bytes
+from magi.core.redaction import redact_text
 from magi.core.safe_fetch import ResponseTooLargeError, fetch
 
 # Generous fetch cap — the channel applies its own upload limits (and falls
@@ -128,13 +129,13 @@ async def send_media_from_url(
             MediaFetchData(url=url, limit=exc.limit),
         )
     except httpx.HTTPStatusError as exc:
-        log_warning(f"send_media_from_url: HTTP {exc.response.status_code} for {url}")
+        log_warning(f"send_media_from_url: HTTP {exc.response.status_code} for {redact_text(url)}")
         return fail(
             f"Could not fetch media: HTTP {exc.response.status_code} for {url}",
             MediaFetchData(url=url, status_code=exc.response.status_code),
         )
     except (httpx.HTTPError, httpx.InvalidURL) as exc:
-        log_warning(f"send_media_from_url: fetch failed for {url}: {exc}")
+        log_warning(f"send_media_from_url: fetch failed for {redact_text(url)}: {exc}")
         return fail(f"Could not fetch media from {url}: {exc}", MediaFetchData(url=url))
 
     data = resp.content
@@ -154,7 +155,9 @@ async def send_media_from_url(
             MediaFetchData(url=url, filename=name, content_type=ctype, bytes=len(data)),
         )
 
-    log_info(f"send_media_from_url: staged {kind} '{name}' ({len(data)} bytes, {ctype}) from {url}")
+    log_info(
+        f"send_media_from_url: staged {kind} '{name}' ({len(data)} bytes, {ctype}) from {redact_text(url)}"
+    )
     return ok(
         f"Attached the {kind} '{name}' ({ctype}, {len(data)} bytes) to your reply — "
         "it will be delivered to the user with your message. Don't paste the URL as well.",
