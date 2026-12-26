@@ -2,5 +2,12 @@
 - Set scope once per message with `set_scope`. Resolve `mem` on each access, never cache it, and never pass scope as a function or tool argument: this prevents cross-user leakage.
 - Context travels inside the run input. Mutating a shared runner races concurrent conversations.
 - A failed run returns an honest error reply and an empty run a fallback, never silence. Curation failures are swallowed.
-- Memory is written on purpose, never auto-extracted. One kind is one module with its own storage and render; the assembler owns section order and headers.
+- Memory is written on purpose by the injected curator, `remember` or the admin, never by the framework. One kind is one module with its own storage and render; the assembler owns section order and headers.
 - Knowledge is a document corpus, separate from memory: chunked and embedded verbatim with no LLM extraction, read-only for the team.
+- Nothing model-bound delays a reply: folds and curation run in the background tail, under a per-user lock, drained on shutdown. A fold removes only the turns it summarized.
+- Write memory files with `atomic_write_text`; a torn JSON file reads as empty and the next write would wipe the profile.
+- Log through `core/log.py`, not agno's logger, so strict typing stays clean.
+- Session search always filters by the scoped `user_id` and quotes user text into the FTS5 `MATCH`. Indexing failures are logged, never raised.
+- Sandbox (ADR 0007): only `sandbox.allowed_users` run anything, `forbidden` never runs, only the same user's `/approve <id>` message resolves an approval, and no process secret reaches a command.
+- `policy.classify` must unwrap every way to nest a command. Its regexes judge model-written text, so each needs exactly one way to match; pin a rewrite against the old pattern in `test_sandbox.py`.
+- An approved skill proposal applies only if the skill is unchanged since it was proposed. The evolution queue holds one pending proposal per `(kind, target)`.

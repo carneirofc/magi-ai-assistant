@@ -2,3 +2,7 @@
 - Curation runs off the reply path and its failures are swallowed.
 - `enabled_tools()` is the single resolution point for tools; never copy the default set into a builder.
 - Deliberate-memory tools stay out of `DEFAULT_TOOLS`: they bind to the injected `MemoryManager` and attach to the lead in `team.py`.
+- The composition root injects the curator's evolution store; never rebuild it from raw `config.memory_dir`. Persona rules follow `config.persona_learning`.
+- Never offer the lead two tools for the same lookup: `recall_conversation` attaches only when `search_sessions` is off.
+- Agent-written skills follow `skills.agent_write`; `propose` goes through the evolution queue, never straight to disk. A patch is written to the skill's own directory, never the write root, where it would be shadowed.
+- Wrap every lead tool group in `toolset("<name>", …)` with a `TOOLSETS` entry.

@@ -1,3 +1,4 @@
 - Tests run against `Config` defaults. Pin a needed secret in `conftest.py` before `magi.core.config` is imported.
 - Never reach a live model, Qdrant, S3 or the network. Test the degrade-when-absent path, or inject fakes at the existing seams.
 - Every behavior change to `src/magi/` adds or updates a test in the matching `test_<area>.py`.
+- `conftest.py` restores the config singleton after every test. For a one-off variant use `derive(config, ...)`.

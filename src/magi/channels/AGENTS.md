@@ -1,3 +1,5 @@
 - Build every channel's stack with `build_conversation_service`; a channel adds only transport pieces and holds no run or memory logic.
 - The admin and chat APIs sit behind the web BFF. Keep their auth-token boundaries intact and never expose them publicly.
 - When an endpoint's shape changes, regenerate the web API types: `npm run gen:api` in `web/`, against a running admin API.
+- One brain per process: adapter builders accept an injected `ConversationService`, and long-running servers implement `request_stop()` (ADR 0005).
+- Deny by default on open networks: a chat platform serves only its allowlist, as Telegram does with `telegram_allowed_users`.

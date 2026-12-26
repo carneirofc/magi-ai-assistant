@@ -3,4 +3,6 @@
 - No code comments. Use names, structure and known patterns; the comment check enforces it.
 - Untrusted data (HTTP, files, localStorage, env, LLM output) is parsed through a schema, never cast: pydantic in Python, zod in `web/`.
 - Vocabulary is defined in `CONTEXT.md`, decisions in `docs/adr/`.
-- Python checks: `uv run ruff check . && uv run ruff format --check . && uv run lint-imports --no-cache && uv run python scripts/check_comments.py && uv run pytest -q`.
+- Python checks: `uv run ruff check . && uv run ruff format --check . && uv run basedpyright && uv run lint-imports --no-cache && uv run python scripts/check_comments.py && uv run pytest -q`.
+- `.basedpyright/baseline.json` only shrinks (recorded under `uv sync --dev --all-extras`). Never regenerate it to hide a new error.
+- Deployment settings go in `magi.yaml`, container-only ones in `docker/magi.docker.yaml`; `main.py` holds only code extensions such as persona registration.

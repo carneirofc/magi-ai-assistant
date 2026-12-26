@@ -4,3 +4,4 @@
 - Bad JSON follows the same degrade path as a missing backend: `parse_json_object` / `parse_json_array` return None. Use the raising `JSON_OBJECT` / `JSON_VALUE` only at hard boundaries.
 - Prompt text lives in `prompts/*.md` and is read with `load_prompt`, never hardcoded, so a persona can override it.
 - `Runner` and `PlatformAdapter` are Protocols satisfied by shape; don't add base classes.
+- Config loading is explicit, never at import. YAML and `configure(...)` both validate against `Config`, and code wins. Only secrets come from `.env` (ADR 0004).
