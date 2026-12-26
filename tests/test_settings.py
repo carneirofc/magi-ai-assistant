@@ -89,3 +89,11 @@ def test_resolve_overlays_overrides_on_config_defaults():
     assert over.raw_memory_dir == "~/mem"
     assert "~" not in over.memory_dir  # expanded
     assert over.git_enabled == (not config.memory_git_enabled)
+
+
+def test_settings_file_is_owner_only(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text("{}", encoding="utf-8")
+    path.chmod(0o644)
+    OperatorSettingsStore(path).set_mcp([{"name": "a", "headers": {"X-Auth": "value"}}])
+    assert path.stat().st_mode & 0o777 == 0o600

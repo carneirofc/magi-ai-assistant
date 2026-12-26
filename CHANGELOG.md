@@ -210,6 +210,9 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- A user or session id of `..` can no longer point the memory store outside
+  that user's directory, and the operator settings file (MCP credentials) is
+  written with mode 0600.
 - **Discord delete tools check the person asking.** They used the bot's
   permission only, so any member could have it delete other people's messages;
   the requester now needs Manage Messages in that channel. Telegram no longer
