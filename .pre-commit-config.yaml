@@ -17,9 +17,24 @@ repos:
         language: system
         pass_filenames: false
         types: [python]
+      - id: import-layers
+        name: import layers
+        entry: uv run lint-imports --no-cache
+        language: system
+        pass_filenames: false
+      - id: python-comments
+        name: python comments
+        entry: uv run python scripts/check_comments.py
+        language: system
+        pass_filenames: false
       - id: web-biome
         name: web biome
         entry: bash -lc 'cd web && npx biome ci .'
+        language: system
+        pass_filenames: false
+      - id: web-comments
+        name: web comments
+        entry: bash -lc 'cd web && npm run lint:comments'
         language: system
         pass_filenames: false
       - id: web-typecheck-app

@@ -18,7 +18,7 @@ _MAX_FILE_BYTES = 100 * 1024 * 1024
 
 
 def scrubbed_env(workspace: Path) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if k in _SAFE_ENV}
+    env = {k: v for k, v in os.environ.items() if k in _SAFE_ENV}  # noqa: TID251 — reads only the allowlisted names.
     env["HOME"] = str(workspace)
     env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
     return env

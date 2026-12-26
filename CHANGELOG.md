@@ -143,6 +143,13 @@ All notable changes to **magi** are documented here. The format follows
   target is typed as `Thread | DMChannel | TextChannel`, and the client's two
   `# type: ignore` comments are gone.
 
+- **Agent prompt rules moved into static checks.** Ruff bans `typing.Any`,
+  `json.loads`, environment reads, provider SDKs outside `agent/model.py`,
+  `pytest.mark.asyncio` and module-level imports of optional dependencies
+  (`TID251`, `TID253`); import-linter enforces `channels → agent → core`; Biome
+  plugins ban server-only imports in client components and casts of parsed JSON.
+  New comments fail the comment check, with existing ones in a baseline. The
+  `AGENTS.md` files keep only what no tool can check.
 - **Stricter ruff rules, enforced format.** ruff now selects `E, F, I, UP, B,
   ANN`: annotations are required and `typing.Any` is banned (`ANN401`). The
   tree is reformatted with `ruff format`, and CI plus pre-commit gate
@@ -177,6 +184,8 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Fixed
 
+- **Biome pinned to 2.5.14 (web).** CI installs without the lockfile, so the
+  caret range picked up 2.6 and its new formatting failed the lint job.
 - The `run_command` policy judged only the first word of each command, so
   `env sudo …`, `nice`/`timeout`/`xargs` prefixes, `bash -c '…'`, `eval`,
   `find -exec`, and `$(…)` bodies hid forbidden commands (they ran as

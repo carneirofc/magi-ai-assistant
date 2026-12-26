@@ -37,7 +37,7 @@ _SECRET_ENV = "secret_env"
 def _secret(name: str) -> str | None:
     """A field default that reads a secret from the environment at startup."""
     return Field(
-        default_factory=lambda: os.getenv(name) or None,
+        default_factory=lambda: os.getenv(name) or None,  # noqa: TID251 — the one place secrets are read.
         json_schema_extra={_SECRET_ENV: name},
     )
 
@@ -742,5 +742,5 @@ def load_secrets(home: Path | None = None) -> None:
         load_dotenv(home / ".env", override=False)
     load_dotenv(override=False)
     for name, env in secret_fields().items():
-        if getattr(config, name) is None and (value := os.getenv(env)):
+        if getattr(config, name) is None and (value := os.getenv(env)):  # noqa: TID251 — the one place secrets are read.
             object.__setattr__(config, name, value)

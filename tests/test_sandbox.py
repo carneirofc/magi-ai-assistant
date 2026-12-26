@@ -1,6 +1,5 @@
 """Tests for the command sandbox (core/sandbox) and the run_command tool."""
 
-import json
 import os
 import random
 import re
@@ -19,6 +18,7 @@ from magi.core.sandbox.docker_backend import container_spec
 from magi.core.sandbox.local_backend import LocalBackend
 from magi.core.sandbox.policy import _FORBIDDEN_PATTERNS
 from magi.core.sandbox.service import ApprovalMode, workspace_name
+from magi.core.types import JSON_OBJECT
 
 # --- policy ------------------------------------------------------------------------
 
@@ -294,7 +294,8 @@ def test_audit_log_records_every_decision(tmp_path):
     svc.request(user_id="api:me", session_id="s", command="ls")
     svc.request(user_id="api:x", session_id="s", command="ls")
     lines = [
-        json.loads(line) for line in (tmp_path / "logs" / "exec.jsonl").read_text().splitlines()
+        JSON_OBJECT.validate_json(line)
+        for line in (tmp_path / "logs" / "exec.jsonl").read_text().splitlines()
     ]
     assert [(e["decision"], e["user"]) for e in lines] == [("auto", "api:me"), ("refused", "api:x")]
 

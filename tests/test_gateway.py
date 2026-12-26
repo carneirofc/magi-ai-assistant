@@ -15,7 +15,6 @@ from magi.channels.gateway import PlatformAdapter, run_gateway, scoped_user_id
 
 
 # --- run_gateway (relocated from channels.discord._run_until_first_exit) ----
-@pytest.mark.asyncio
 async def test_first_to_finish_cancels_the_rest():
     cancelled = asyncio.Event()
 
@@ -34,7 +33,6 @@ async def test_first_to_finish_cancels_the_rest():
     assert cancelled.is_set()
 
 
-@pytest.mark.asyncio
 async def test_the_finishing_coroutines_exception_propagates():
     async def boom() -> None:
         raise RuntimeError("boom")
@@ -46,7 +44,6 @@ async def test_the_finishing_coroutines_exception_propagates():
         await run_gateway(boom(), forever())
 
 
-@pytest.mark.asyncio
 async def test_a_pending_coroutines_own_exception_does_not_propagate():
     """Only the FIRST-to-finish coroutine's outcome matters — a cancelled
     pending task raising CancelledError during cleanup must not surface as this

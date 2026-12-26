@@ -6,7 +6,6 @@ wire contract (paths, bodies, validation) and the bearer-token gate.
 """
 
 import base64
-import json
 
 from fastapi.testclient import TestClient
 
@@ -20,6 +19,7 @@ from magi.core.conversation import (
     ConversationToolCall,
     ConversationToolResult,
 )
+from magi.core.types import JSON_VALUE
 
 
 class _FakeConversation:
@@ -209,7 +209,7 @@ def _parse_sse(body: str) -> list[tuple[str, dict]]:
     frames = []
     for block in body.strip().split("\n\n"):
         lines = dict(line.split(": ", 1) for line in block.splitlines())
-        frames.append((lines["event"], json.loads(lines["data"])))
+        frames.append((lines["event"], JSON_VALUE.validate_json(lines["data"])))
     return frames
 
 
@@ -580,7 +580,7 @@ def _parse_data_sse(body: str) -> list:
     out = []
     for block in body.strip().split("\n\n"):
         data = block.split("data: ", 1)[1]
-        out.append(data if data == "[DONE]" else json.loads(data))
+        out.append(data if data == "[DONE]" else JSON_VALUE.validate_json(data))
     return out
 
 
