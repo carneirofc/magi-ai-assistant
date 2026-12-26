@@ -210,6 +210,15 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **Every tool that loads a given URL shares one SSRF guard**
+  (`core/safe_fetch.py`). `http_*` checked only the first URL and the media,
+  vision, storage and Discord fetchers checked none; now each redirect hop is
+  resolved, refused when any address is private, and connected to the address
+  that was checked. Bodies are cut off at the limit while streaming, caller
+  headers no longer follow a redirect to another origin, and recipe parameters
+  are percent-encoded. Inbound API attachment URLs get the same check.
+  `http_trusted_origins` opens single local services. These tools no longer use
+  `HTTP(S)_PROXY`.
 - **The HTTP API and admin no longer trust the browser when no token is set.**
   Without `API_AUTH_TOKEN` / `ADMIN_AUTH_TOKEN` they answer `403` to
   cross-origin requests and to unknown public host names, and

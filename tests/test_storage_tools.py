@@ -1,6 +1,6 @@
 """Tests for the object-storage tools (agent/tools/storage).
 
-These stub the S3 store (an in-memory dict) and `httpx.AsyncClient` so nothing
+These stub the S3 store (an in-memory dict) and the guarded `fetch` so nothing
 touches a real bucket or the network. The contract: store_file archives a
 *sourced* URL and returns a reference; retrieve_file delivers the bytes through
 the media outbox (or a presigned URL when too big / no outbox); list_files
@@ -20,6 +20,7 @@ from magi.core.media import (
 )
 from magi.core.memory.adapters import slug
 from magi.core.storage import ObjectInfo, StorageError, StoredObject
+from tests.fetch_fakes import patch_fetch
 
 
 # --- fakes -------------------------------------------------------------------
@@ -82,27 +83,8 @@ class _FakeResponse:
             )
 
 
-class _FakeClient:
-    def __init__(self, response=None, raise_exc=None, **kwargs):
-        self._response = response
-        self._raise = raise_exc
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-    async def get(self, url):
-        if self._raise is not None:
-            raise self._raise
-        return self._response
-
-
-def _patch_client(monkeypatch, **client_kwargs):
-    monkeypatch.setattr(
-        storage_tools.httpx, "AsyncClient", lambda **_: _FakeClient(**client_kwargs)
-    )
+def _patch_client(monkeypatch, **outcome):
+    patch_fetch(monkeypatch, storage_tools, **outcome)
 
 
 def _tools():

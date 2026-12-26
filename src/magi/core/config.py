@@ -327,6 +327,9 @@ class Config(BaseModel):
     # loopback hosts. Flip to True only for a deployment that must reach a local
     # service on purpose (keep the bind trusted). ---
     http_allow_private_hosts: bool = False
+    # Narrower than the switch above: single local services the fetch tools may
+    # reach, as origins, e.g. ["http://127.0.0.1:8188"].
+    http_trusted_origins: list[str] = Field(default_factory=list)
 
     # --- Context-size monitoring. We can't perfectly count provider tokens, so
     # estimate (~4 chars/token) and warn when the assembled context crosses this

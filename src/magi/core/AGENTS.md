@@ -31,6 +31,10 @@ layer a persona reuses unchanged.
 
 - **Logging in new code**: import `log_info` / `log_warning` from `core/log.py`
   (typed wrappers over agno's logger) so strict typing stays clean.
+- **URLs from outside (`safe_fetch.py`)**: anything the model, a user, or a page
+  can supply is loaded with `fetch`, never a bare httpx client. It checks and
+  pins the address on every redirect hop and caps time and size; `vouched_origins`
+  is only for an origin the operator wrote.
 - **Session index (`session_index.py`)**: FTS5 over finished turns, written by
   `ConversationService` through the `TurnIndexer` protocol; reads are always
   filtered by the scoped `user_id`, and user text is quoted into the MATCH

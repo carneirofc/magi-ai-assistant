@@ -22,6 +22,7 @@ from agno.utils.log import log_info, log_warning
 from pydantic import Field
 
 from magi.core.media import is_media_url_allowed, view_only_id
+from magi.core.safe_fetch import ResponseTooLargeError, fetch
 
 # Don't pull a whole movie into context because a link happened to resolve to
 # one. 20 MB comfortably covers any real image; bigger almost certainly isn't one.
@@ -87,17 +88,18 @@ async def view_image_from_url(
         )
 
     try:
-        async with httpx.AsyncClient(
-            timeout=_FETCH_TIMEOUT_S, follow_redirects=True, headers=_HEADERS
-        ) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
+        resp = await fetch(
+            url, max_bytes=_MAX_IMAGE_BYTES, timeout_s=_FETCH_TIMEOUT_S, headers=_HEADERS
+        )
+        resp.raise_for_status()
+    except ResponseTooLargeError as exc:
+        return ToolResult(content=f"Image is too large to view (limit {exc.limit} bytes).")
     except httpx.HTTPStatusError as exc:
         log_warning(f"view_image_from_url: HTTP {exc.response.status_code} for {url}")
         return ToolResult(
             content=f"Could not fetch image: HTTP {exc.response.status_code} for {url}"
         )
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         log_warning(f"view_image_from_url: fetch failed for {url}: {exc}")
         return ToolResult(content=f"Could not fetch image from {url}: {exc}")
 
@@ -111,10 +113,6 @@ async def view_image_from_url(
         )
 
     data = resp.content
-    if len(data) > _MAX_IMAGE_BYTES:
-        return ToolResult(
-            content=f"Image is too large to load ({len(data)} bytes; limit {_MAX_IMAGE_BYTES})."
-        )
 
     # "image/png" -> "png"; drop any "image/svg+xml" style suffix to the base name.
     subtype = ctype.split("/", 1)[1] or None

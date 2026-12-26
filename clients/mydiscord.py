@@ -32,6 +32,7 @@ from magi.core.discord_context import (
     reset_current_discord_context,
     set_current_discord_context,
 )
+from magi.core.safe_fetch import fetch
 
 try:
     import discord
@@ -358,13 +359,15 @@ class DiscordClient:
     async def _fetch_bytes(url: str) -> bytes | None:
         """Fetch a CDN asset; None on any failure (callers degrade gracefully)."""
         try:
-            async with httpx.AsyncClient(
-                timeout=_FETCH_TIMEOUT_S, follow_redirects=True, headers=_FETCH_HEADERS
-            ) as client:
-                resp = await client.get(url)
-                resp.raise_for_status()
-                return resp.content
-        except httpx.HTTPError as exc:
+            resp = await fetch(
+                url,
+                max_bytes=_MAX_INBOUND_BYTES,
+                timeout_s=_FETCH_TIMEOUT_S,
+                headers=_FETCH_HEADERS,
+            )
+            resp.raise_for_status()
+            return resp.content
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             log_warning(f"media fetch failed for {url}: {exc}")
             return None
 

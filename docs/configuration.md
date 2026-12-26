@@ -164,7 +164,8 @@ Defaults shown are the engine defaults; the repo's `magi.yaml` overrides several
 |---|---|---|
 | `system_prompt` | `prompts/system.md` | Single-agent default brain |
 | `tool_call_limit` | `12` | Hard cap on tool calls per run (bounds delegation loops); `None`/`0` = no limit |
-| `http_allow_private_hosts` | `False` | SSRF guard — block loopback/private hosts unless explicitly opened |
+| `http_allow_private_hosts` | `False` | SSRF guard for every tool that loads a URL it was given (`http_*`, media, vision, storage) and for inbound attachment URLs: loopback/private hosts are blocked on each redirect hop. `True` opens them all |
+| `http_trusted_origins` | `[]` | Single local services those tools may reach anyway, e.g. `["http://127.0.0.1:8188"]` |
 | `ctx_warn_ratio` | `0.75` | Warn when assembled context crosses this fraction of the window |
 
 ### Mood (pre-reply pass)

@@ -63,11 +63,14 @@ import hashlib
 import json
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime
+from pathlib import PurePosixPath
 from typing import Protocol
+from urllib.parse import urlsplit
 
+import httpx
 from agno.db.base import BaseDb
 from agno.media import File, Image
 from agno.utils.log import log_info, log_warning
@@ -97,12 +100,14 @@ from magi.core.conversation import (
     ConversationToolCall,
     ConversationToolResult,
 )
+from magi.core.safe_fetch import checked_addresses, fetch
 from magi.core.voice import VoiceService, VoiceUnavailable, VoiceUpstreamError
 
 # This channel's namespace for `scoped_user_id` (ADR 0003) — the native
 # contract and the OpenAI-compatible shim below are one transport/platform,
 # so both share it.
 _PLATFORM = "api"
+_FILE_FETCH_TIMEOUT_S = 30.0
 
 
 def _scoped(user_id: str) -> str:
@@ -413,7 +418,22 @@ def _inbound_image(url: str | None, data_base64: str | None, mime_type: str | No
     return None
 
 
-def _inbound_file(
+async def _public_images(images: Iterable[Image]) -> list[Image]:
+    """`images` minus the by-reference ones that point inside our own network:
+    some model backends make this process, or a neighbour, fetch the URL."""
+    kept: list[Image] = []
+    for image in images:
+        if image.url:
+            try:
+                await checked_addresses(httpx.URL(image.url))
+            except (httpx.HTTPError, httpx.InvalidURL) as exc:
+                log_warning(f"api: dropping an inbound image URL ({exc})")
+                continue
+        kept.append(image)
+    return kept
+
+
+async def _inbound_file(
     url: str | None,
     data_base64: str | None,
     mime_type: str | None,
@@ -423,7 +443,8 @@ def _inbound_file(
     of `_inbound_image`).
 
     Inline bytes (`data_base64`, or a `data:` URI in `url`) are decoded so any
-    backend can see them; a plain http(s) URL is passed by reference.
+    backend can see them; a plain http(s) URL is downloaded here, guarded, because
+    the agent framework would otherwise fetch it unchecked.
     """
     if data_base64:
         try:
@@ -440,23 +461,39 @@ def _inbound_file(
             mime = mime_type or mime
             return File(content=content, mime_type=mime, format=_subtype(mime), filename=filename)
         if url.lower().startswith(("http://", "https://")):
-            return File(url=url, mime_type=mime_type, filename=filename)
+            return await _download_file(url, mime_type, filename)
     return None
 
 
-def _inbound_media(images: Sequence[InboundImage], files: Sequence[InboundFile] = ()) -> dict:
+async def _download_file(url: str, mime_type: str | None, filename: str | None) -> File | None:
+    try:
+        response = await fetch(
+            url, max_bytes=config.api_max_body_bytes, timeout_s=_FILE_FETCH_TIMEOUT_S
+        )
+        response.raise_for_status()
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        log_warning(f"api: dropping an inbound file URL ({type(exc).__name__})")
+        return None
+    served_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    mime = mime_type or served_type or None
+    return File(
+        content=response.content,
+        mime_type=mime if mime in File.valid_mime_types() else None,
+        format=_subtype(mime),
+        filename=filename or PurePosixPath(urlsplit(url).path).name or None,
+    )
+
+
+async def _inbound_media(images: Sequence[InboundImage], files: Sequence[InboundFile] = ()) -> dict:
     """The agno `arun(**media)` kwargs for a turn's inbound attachments (drops any
     item that has neither usable bytes nor an http(s)/data URL)."""
-    built_images = [
-        img
-        for img in (_inbound_image(i.url, i.data_base64, i.mime_type) for i in images)
-        if img is not None
-    ]
-    built_files = [
-        f
-        for f in (_inbound_file(i.url, i.data_base64, i.mime_type, i.filename) for i in files)
-        if f is not None
-    ]
+    candidates = (_inbound_image(i.url, i.data_base64, i.mime_type) for i in images)
+    built_images = await _public_images(img for img in candidates if img is not None)
+    built_files: list[File] = []
+    for i in files:
+        file = await _inbound_file(i.url, i.data_base64, i.mime_type, i.filename)
+        if file is not None:
+            built_files.append(file)
     media: dict = {}
     if built_images:
         media["images"] = built_images
@@ -722,7 +759,7 @@ def create_app(
             user_id=_scoped(body.user_id),
             session_id=session_id,
             text=body.text,
-            media=_inbound_media(body.images, body.files),
+            media=await _inbound_media(body.images, body.files),
         )
         # Errors travel in-band (`is_error`), not as HTTP errors: the run finished
         # and produced an honest reply for the client to show — that's a 200.
@@ -775,7 +812,7 @@ def create_app(
         dependencies=[Depends(require_auth)],
     )
     async def post_message_stream(session_id: str, body: MessageRequest) -> StreamingResponse:
-        media = _inbound_media(body.images, body.files)
+        media = await _inbound_media(body.images, body.files)
         return _stream_response(
             conversation.handle_stream(
                 user_id=_scoped(body.user_id), session_id=session_id, text=body.text, media=media
@@ -1046,7 +1083,8 @@ def create_app(
         x_session_id: str | None = Header(default=None),
         x_user_id: str | None = Header(default=None),
     ) -> dict | StreamingResponse:
-        text, images = _last_user_turn(body.messages)
+        text, references = _last_user_turn(body.messages)
+        images = await _public_images(references)
         if not text and not images:
             raise HTTPException(
                 status_code=400, detail="no user message with text or image content"

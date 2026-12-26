@@ -8,8 +8,10 @@ wire contract (paths, bodies, validation) and the bearer-token gate.
 import base64
 import json
 
+import httpx
 from fastapi.testclient import TestClient
 
+from magi.channels import api as api_module
 from magi.channels.api import create_app
 from magi.core.config import config, configure
 from magi.core.conversation import (
@@ -20,6 +22,7 @@ from magi.core.conversation import (
     ConversationToolCall,
     ConversationToolResult,
 )
+from tests.fetch_fakes import patch_dns, patch_fetch
 
 
 class _FakeConversation:
@@ -675,7 +678,8 @@ def test_native_message_decodes_data_uri_in_url():
     assert img.mime_type == "image/jpeg"
 
 
-def test_native_message_passes_http_url_by_reference():
+def test_native_message_passes_http_url_by_reference(monkeypatch):
+    patch_dns(monkeypatch)
     client, conversation = _client()
 
     client.post(
@@ -730,7 +734,27 @@ def test_native_message_accepts_inbound_file_base64():
     assert files[0].filename == "note.txt"
 
 
-def test_native_message_passes_file_http_url_by_reference():
+def test_inbound_urls_pointing_inside_are_dropped(monkeypatch):
+    patch_dns(monkeypatch, inside_example="10.0.0.5")
+    client, conversation = _client()
+    inside = [{"url": "http://inside.example/x"}]
+
+    client.post(
+        "/v1/sessions/s/messages",
+        json={"user_id": "u1", "text": "look", "images": inside, "files": inside},
+    )
+
+    assert conversation.last_media == {}
+
+
+def test_native_message_downloads_a_file_http_url(monkeypatch):
+    document = httpx.Response(
+        200,
+        content=b"%PDF",
+        headers={"content-type": "application/pdf"},
+        request=httpx.Request("GET", "https://cdn.example/doc.pdf"),
+    )
+    patch_fetch(monkeypatch, api_module, response=document)
     client, conversation = _client()
 
     client.post(
@@ -743,8 +767,7 @@ def test_native_message_passes_file_http_url_by_reference():
     )
 
     f = conversation.last_media["files"][0]
-    assert f.url == "https://cdn.example/doc.pdf"
-    assert f.content is None
+    assert f.url is None and f.content == b"%PDF" and f.filename == "doc.pdf"
 
 
 def test_native_message_allows_file_only_turn():
