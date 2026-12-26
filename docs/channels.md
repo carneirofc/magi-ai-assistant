@@ -60,6 +60,11 @@ magi run api discord telegram admin     # or list them in channels.enabled
 - `desktop` owns the Qt loop and always runs on its own.
 - The Discord specialist joins the shared roster only when Discord is served.
 - `api` and `admin` must bind different ports (checked at startup).
+- An API or admin server that binds beyond loopback needs its token
+  (`API_AUTH_TOKEN`, `ADMIN_AUTH_TOKEN`) or startup is refused; see
+  `api_allow_unauthenticated` in [configuration.md](configuration.md).
+- Without a token, both surfaces answer `403` to cross-origin browser requests
+  and to unknown public host names (`api_cors_origins`, `api_trusted_hosts`).
 - `admin_enabled: true` still mounts the admin surface onto the API app when
   `api` is served (one port), or adds the admin server when it is not.
 
@@ -141,8 +146,8 @@ sequenceDiagram
 `200`, not as HTTP errors — the run finished and produced an honest reply to show.
 
 **CORS.** Browser clients are blocked unless the service returns CORS headers. Set
-`api_cors_origins` to the allowed web origins (or `["*"]` — safe here, since auth
-is a Bearer token, not a cookie).
+`api_cors_origins` to the allowed web origins (or `["*"]`, which
+means any origin once a token is set, and only loopback origins without one).
 
 ### Voice (TTS / STT)
 
@@ -213,7 +218,9 @@ flowchart LR
 - **Inbound.** Requests may carry images for the agent to see — `images: [{...}]`
   on the native body, or OpenAI `image_url` parts on the shim. Inline bytes
   (base64 / `data:` URIs) are decoded so a local backend with no fetch can see
-  them; plain `http(s)` URLs pass by reference. Whether the model actually *sees*
+  them; plain image URLs pass by reference and file URLs
+  are downloaded by the service; either is dropped when it points at a private
+  address (`http_trusted_origins` opens one). Whether the model actually *sees*
   them depends on the backend having vision (e.g. a llama-server with an mmproj
   loaded).
 - **Outbound.** Replies carry the media the agent delivered. Deliverables are

@@ -1,7 +1,10 @@
+from unittest.mock import Mock
+
+import discord
 import pytest
 from agno.media import Audio, Image
 
-from clients.mydiscord import DiscordClient
+from clients.mydiscord import DiscordClient, _can_manage_messages
 from magi.core.conversation import ConversationReply
 
 
@@ -12,6 +15,16 @@ class DummyCommandChannel:
 
     async def send(self, message):
         self.sent.append(message)
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_delete_rights_follow_the_person_asking(allowed):
+    member = Mock(spec=discord.Member)
+    channel = Mock(spec=discord.TextChannel)
+    channel.permissions_for.return_value = discord.Permissions(manage_messages=allowed)
+    assert _can_manage_messages(member, channel) is allowed
+    assert _can_manage_messages(member, Mock(spec=discord.DMChannel)) is True
+    assert _can_manage_messages(Mock(spec=discord.User), channel) is False
 
 
 class _FakeConversation:

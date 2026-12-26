@@ -210,6 +210,54 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **The web UI refuses writes from other sites and serves uploads as passive
+  files.** `@carneirofc/magi-web` 0.10.0: the middleware rejects cross-origin
+  state changes, and without `ADMIN_PASSWORD` also host names that are not
+  local (`WEB_TRUSTED_HOSTS` adds your own). Blobs, avatars and expressions are
+  only shown inline when they are raster images, audio or video. Sign-in
+  compares in constant time and slows down after repeated failures; saved
+  settings and chat history are readable by their owner only. The app sends a
+  Content-Security-Policy and related headers.
+- **Compose publishes every port on `127.0.0.1`.** Postgres, Qdrant, MinIO,
+  RustFS, LiteLLM and Prometheus were reachable from the network with default
+  or no credentials. `MAGI_BIND` opens magi and the web UI, `BACKEND_BIND` the
+  backends. The magi containers drop all but two capabilities and take
+  `MAGI_USER`; the web container runs as `node` and no longer receives the
+  whole `.env`. The container overlay reaches Qdrant by service name.
+- A user or session id of `..` can no longer point the memory store outside
+  that user's directory, and the operator settings file (MCP credentials) is
+  written with mode 0600.
+- **Discord delete tools check the person asking.** They used the bot's
+  permission only, so any member could have it delete other people's messages;
+  the requester now needs Manage Messages in that channel. Telegram no longer
+  downloads attachments from users outside `telegram_allowed_users`.
+- **Credentials are masked in logs and config listings.** Tool-call logs
+  printed `http_request` headers and bodies, and the startup banner, `magi
+  config show` and `config get` printed MCP `headers`/`env` values and URL
+  passwords. `core/redaction.py` masks them. The Discord client logs message
+  length instead of message text.
+- **`sandbox.backend: local` asks before running programs.** Only an allowlist
+  of read-only commands (`ls`, `cat`, `grep`, …) runs without `/approve`;
+  interpreters, build tools and anything unknown now wait, because nothing
+  isolates them from the host. The `docker` backend is unchanged. Command
+  output is bounded before it is read into memory on both backends.
+- **Every tool that loads a given URL shares one SSRF guard**
+  (`core/safe_fetch.py`). `http_*` checked only the first URL and the media,
+  vision, storage and Discord fetchers checked none; now each redirect hop is
+  resolved, refused when any address is private, and connected to the address
+  that was checked. Bodies are cut off at the limit while streaming, caller
+  headers no longer follow a redirect to another origin, and recipe parameters
+  are percent-encoded. Inbound API attachment URLs get the same check.
+  `http_trusted_origins` opens single local services. These tools no longer use
+  `HTTP(S)_PROXY`.
+- **The HTTP API and admin no longer trust the browser when no token is set.**
+  Without `API_AUTH_TOKEN` / `ADMIN_AUTH_TOKEN` they answer `403` to
+  cross-origin requests and to unknown public host names, and
+  `api_cors_origins: ["*"]` covers loopback origins only. A non-loopback bind
+  without its token is refused at startup; `api_trusted_hosts` and
+  `api_allow_unauthenticated` are the opt-outs. Tokens are compared in constant
+  time, request bodies are capped (`api_max_body_bytes`), and the MCP settings
+  endpoint masks the credentials of servers declared in the config.
 - `magi config get <secret>` printed the raw API key/token, and a key naming a
   non-setting attribute (`config get __dict__`) dumped every field, secrets
   included. Secrets now print masked and only declared settings resolve.

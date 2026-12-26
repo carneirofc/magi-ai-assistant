@@ -30,7 +30,12 @@ layer a persona reuses unchanged.
 # Work Guidance
 
 - **Logging in new code**: import `log_info` / `log_warning` from `core/log.py`
-  (typed wrappers over agno's logger) so strict typing stays clean.
+  (typed wrappers over agno's logger) so strict typing stays clean. Pass URLs,
+  arguments and config values through `redaction.redact` first.
+- **URLs from outside (`safe_fetch.py`)**: anything the model, a user, or a page
+  can supply is loaded with `fetch`, never a bare httpx client. It checks and
+  pins the address on every redirect hop and caps time and size; `vouched_origins`
+  is only for an origin the operator wrote.
 - **Session index (`session_index.py`)**: FTS5 over finished turns, written by
   `ConversationService` through the `TurnIndexer` protocol; reads are always
   filtered by the scoped `user_id`, and user text is quoted into the MATCH
@@ -43,7 +48,8 @@ layer a persona reuses unchanged.
   the process env reaches a command. `policy.classify` unwraps wrappers
   (`env`, `nice`, `xargs`, …) and judges `sh -c` / `eval` / `find -exec` /
   substitution bodies recursively — a new way to run a nested command must
-  be unwrapped there too. Policy regexes judge model-written text, so each
+  be unwrapped there too. A backend that does not isolate sets
+  `isolated = False`, and then only `_UNISOLATED_WORDS` run without approval. Policy regexes judge model-written text, so each
   must have one way to match (no nested/overlapping quantifiers) — pin a
   rewrite against the old pattern in `test_sandbox.py`. See ADR 0007.
 - **Skills library (`skills_fs.py`)**: SKILL.md parsing, discovery, and

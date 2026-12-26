@@ -118,7 +118,7 @@ Defaults shown are the engine defaults; the repo's `magi.yaml` overrides several
 
 | Field | Default | Notes |
 |---|---|---|
-| `sandbox.backend` | `off` | `docker` (hardened throwaway container) \| `local` (no isolation) \| `off` |
+| `sandbox.backend` | `off` | `docker` (hardened throwaway container) \| `local` (no isolation: only known read-only commands skip approval) \| `off` |
 | `sandbox.approval` | `dangerous` | `always` (every command) \| `dangerous` (risky ones) \| `deny_dangerous` (risky ones refused) |
 | `sandbox.allowed_users` | `[]` | Scoped ids that may run commands (`discord:123`, `telegram:42`, `api:me`); empty = nobody |
 | `sandbox.timeout_seconds` | `60` | Per command |
@@ -164,7 +164,8 @@ Defaults shown are the engine defaults; the repo's `magi.yaml` overrides several
 |---|---|---|
 | `system_prompt` | `prompts/system.md` | Single-agent default brain |
 | `tool_call_limit` | `12` | Hard cap on tool calls per run (bounds delegation loops); `None`/`0` = no limit |
-| `http_allow_private_hosts` | `False` | SSRF guard — block loopback/private hosts unless explicitly opened |
+| `http_allow_private_hosts` | `False` | SSRF guard for every tool that loads a URL it was given (`http_*`, media, vision, storage) and for inbound attachment URLs: loopback/private hosts are blocked on each redirect hop. `True` opens them all |
+| `http_trusted_origins` | `[]` | Single local services those tools may reach anyway, e.g. `["http://127.0.0.1:8188"]` |
 | `ctx_warn_ratio` | `0.75` | Warn when assembled context crosses this fraction of the window |
 
 ### Mood (pre-reply pass)
@@ -309,9 +310,12 @@ store / Qdrant is unreachable — an item write never breaks a chat or an ingest
 
 | Field | Default | Notes |
 |---|---|---|
-| `api_host` | `127.0.0.1` | Bind `0.0.0.0` only behind a trusted proxy + with `API_AUTH_TOKEN` set |
+| `api_host` | `127.0.0.1` | Any other bind needs `API_AUTH_TOKEN` (plus `ADMIN_AUTH_TOKEN` when the admin surface is served), or startup is refused |
 | `api_port` | `8000` | |
-| `api_cors_origins` | `[]` | Web origins allowed to call `/v1`; `["*"]` is safe (Bearer auth, not cookie) |
+| `api_cors_origins` | `[]` | Web origins allowed to call `/v1`. `["*"]` means any origin with a token set, and only loopback origins without one |
+| `api_trusted_hosts` | `[]` | Public DNS names a **tokenless** API/admin may be addressed by. IPs, bare machine names and private suffixes (`.local`, `.lan`, …) always work; a token lifts the check |
+| `api_allow_unauthenticated` | `False` | Allow a non-loopback bind without tokens. The container overlay sets it because compose publishes on loopback |
+| `api_max_body_bytes` | `67108864` | Largest request body the API and admin accept (`413` beyond it) |
 
 ### Local Danbooru data (optional, persona tools)
 

@@ -58,6 +58,7 @@ class DiscordRunContext:
     user_id: str
     username: str
     channel: DiscordChannel
+    can_manage_messages: bool = False
 
     def as_dict(self) -> dict[str, str | None]:
         # Hand-built rather than dataclasses.asdict(): asdict() deep-copies every

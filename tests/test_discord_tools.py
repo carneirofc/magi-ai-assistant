@@ -13,6 +13,7 @@ from magi.agent.tools.discord import (
 )
 from magi.core.discord_context import (
     DiscordRunContext,
+    get_current_discord_context,
     reset_current_discord_context,
     set_current_discord_context,
 )
@@ -106,6 +107,7 @@ def discord_context():
             user_id="1256065127401132129",
             username="__kharma__",
             channel=channel,
+            can_manage_messages=True,
         )
     )
     try:
@@ -183,6 +185,7 @@ async def test_delete_tools_refuse_when_request_is_not_a_delete(tool, kwargs):
             user_id="1256065127401132129",
             username="__kharma__",
             channel=channel,
+            can_manage_messages=True,
         )
     )
     try:
@@ -192,3 +195,20 @@ async def test_delete_tools_refuse_when_request_is_not_a_delete(tool, kwargs):
 
     assert "Refusing to delete Discord messages" in _tool_text(result)
     assert all(message.deleted is False for message in channel._messages.values())
+
+
+@pytest.mark.parametrize(
+    ("tool", "kwargs"),
+    [
+        (delete_discord_message, {"message_id": "20"}),
+        (delete_discord_messages, {"message_ids": ["10", "30"]}),
+        (delete_recent_discord_messages, {"count": 2}),
+    ],
+)
+async def test_delete_tools_refuse_a_member_who_cannot_manage_messages(
+    discord_context, tool, kwargs
+):
+    get_current_discord_context().can_manage_messages = False
+    result = await tool.entrypoint(**kwargs)
+    assert "Manage Messages" in _tool_text(result)
+    assert not any(message.deleted for message in discord_context._messages.values())

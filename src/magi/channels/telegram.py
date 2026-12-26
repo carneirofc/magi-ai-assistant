@@ -154,11 +154,12 @@ class TelegramAdapter:
                 chat_id=message.chat_id,
                 text=message.text or message.caption or "",
             )
-            if message.photo:
+            may_attach = self.is_allowed(user.id)
+            if may_attach and message.photo:
                 largest = message.photo[-1]
                 data = await (await largest.get_file()).download_as_bytearray()
                 inbound.images.append(Image(content=bytes(data)))
-            if message.document is not None:
+            if may_attach and message.document is not None:
                 doc = message.document
                 data = await (await doc.get_file()).download_as_bytearray()
                 inbound.files.append(

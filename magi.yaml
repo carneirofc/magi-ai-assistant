@@ -39,13 +39,13 @@ knowledge_context_top_k: 3
 # storage_backend: s3
 # s3_endpoint_url: http://localhost:9000
 
-# HTTP API binding. Bind 0.0.0.0 only behind a trusted proxy with
-# API_AUTH_TOKEN set. CORS "*" is safe: auth is a Bearer token, not a cookie.
+# HTTP API binding. Anything but loopback needs API_AUTH_TOKEN (and
+# ADMIN_AUTH_TOKEN for the admin surface). Without a token, CORS "*" only covers
+# web apps served from this machine.
 api_host: 127.0.0.1
 api_port: 8000
 api_cors_origins: ["*"]
 # Serve the admin surface (memory + knowledge) on the same app as the API.
-# Set ADMIN_AUTH_TOKEN if this ever leaves localhost.
 admin_enabled: true
 admin_host: 127.0.0.1
 admin_port: 8100

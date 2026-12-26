@@ -4,7 +4,9 @@ These pin the on-disk formats byte-for-byte so existing memory files round-trip
 unchanged after the store was refactored onto adapters.
 """
 
-from magi.core.memory.adapters import Blob, BulletLog, JsonFacts, JsonWindow
+import pytest
+
+from magi.core.memory.adapters import Blob, BulletLog, JsonFacts, JsonWindow, slug
 from magi.core.memory.store import FileMemoryStore
 
 
@@ -213,3 +215,8 @@ def test_window_drop_first(tmp_path):
     assert [t["content"] for t in win.read()] == ["2"]
     win.drop_first(5)
     assert not win.path.exists()
+
+
+@pytest.mark.parametrize("user_id", ["..", ".", " .. "])
+def test_slug_never_names_a_parent_directory(user_id):
+    assert set(slug(user_id)) == {"_"}

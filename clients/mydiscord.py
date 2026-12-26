@@ -32,6 +32,7 @@ from magi.core.discord_context import (
     reset_current_discord_context,
     set_current_discord_context,
 )
+from magi.core.safe_fetch import fetch
 
 try:
     import discord
@@ -120,6 +121,21 @@ class RequiresConfirmationView(discord.ui.View):
         log_warning("Agent Timeout Error")
 
 
+def _can_manage_messages(author: object, target: object) -> bool:
+    """Whether the person asking could delete others' messages here themselves.
+    In a DM the bot can only delete its own, so the answer is always yes."""
+    if isinstance(target, discord.DMChannel):
+        return True
+    if isinstance(target, (discord.TextChannel, discord.Thread)) and isinstance(
+        author, discord.Member
+    ):
+        try:
+            return target.permissions_for(author).manage_messages
+        except discord.ClientException:
+            return False
+    return False
+
+
 class DiscordClient:
     # The gateway's namespace for this adapter's user ids (see
     # magi.channels.gateway.scoped_user_id / PlatformAdapter, ADR 0003).
@@ -155,7 +171,6 @@ class DiscordClient:
         @self.client.event
         async def on_message(message: discord.Message) -> None:
             if message.author == self.client.user:
-                log_info(f"sent {message.content}")
                 return
 
             message_text = message.content
@@ -174,7 +189,7 @@ class DiscordClient:
             channel_kind = type(channel).__name__
             log_info(
                 f"message from {message_user} (id={message_user_id}) in {channel_kind} "
-                f"(id={getattr(channel, 'id', '?')}): {message_text!r} | url={message_url}"
+                f"(id={getattr(channel, 'id', '?')}): {len(message_text)} chars | url={message_url}"
             )
 
             # Resolve where to reply (`target`) and the session it belongs to.
@@ -186,8 +201,7 @@ class DiscordClient:
             )
             if target is None:
                 log_info(
-                    f"received {message.content!r} but not in a supported channel "
-                    f"({channel_kind}); ignoring"
+                    f"received a message, but not in a supported channel ({channel_kind}); ignoring"
                 )
                 return
 
@@ -358,13 +372,15 @@ class DiscordClient:
     async def _fetch_bytes(url: str) -> bytes | None:
         """Fetch a CDN asset; None on any failure (callers degrade gracefully)."""
         try:
-            async with httpx.AsyncClient(
-                timeout=_FETCH_TIMEOUT_S, follow_redirects=True, headers=_FETCH_HEADERS
-            ) as client:
-                resp = await client.get(url)
-                resp.raise_for_status()
-                return resp.content
-        except httpx.HTTPError as exc:
+            resp = await fetch(
+                url,
+                max_bytes=_MAX_INBOUND_BYTES,
+                timeout_s=_FETCH_TIMEOUT_S,
+                headers=_FETCH_HEADERS,
+            )
+            resp.raise_for_status()
+            return resp.content
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             log_warning(f"media fetch failed for {url}: {exc}")
             return None
 
@@ -391,6 +407,7 @@ class DiscordClient:
             user_id=str(message_user_id),
             username=message_user,
             channel=target,
+            can_manage_messages=_can_manage_messages(message.author, target),
         )
 
     def _build_additional_context(self, context: DiscordRunContext) -> str:

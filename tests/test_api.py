@@ -8,8 +8,10 @@ wire contract (paths, bodies, validation) and the bearer-token gate.
 import base64
 import json
 
+import httpx
 from fastapi.testclient import TestClient
 
+from magi.channels import api as api_module
 from magi.channels.api import create_app
 from magi.core.config import config, configure
 from magi.core.conversation import (
@@ -20,6 +22,7 @@ from magi.core.conversation import (
     ConversationToolCall,
     ConversationToolResult,
 )
+from tests.fetch_fakes import patch_dns, patch_fetch
 
 
 class _FakeConversation:
@@ -51,9 +54,9 @@ class _FakeConversation:
         return {"est_tokens": 42, "sections": {}}
 
 
-def _client(reply=None, auth_token=None):
+def _client(reply=None, auth_token=None, **options):
     conversation = _FakeConversation(reply)
-    return TestClient(create_app(conversation, auth_token=auth_token)), conversation
+    return TestClient(create_app(conversation, auth_token=auth_token, **options)), conversation
 
 
 def test_healthz_is_open():
@@ -346,8 +349,8 @@ def test_no_cors_headers_without_origins():
 
 
 def test_cors_headers_present_when_origins_configured():
-    conversation = _FakeConversation()
-    client = TestClient(create_app(conversation, cors_origins=["*"]))
+    client, _ = _client(auth_token="secret", cors_origins=["*"])
+    client.headers["Authorization"] = "Bearer secret"
 
     # Preflight: the browser asks before the real request.
     preflight = client.options(
@@ -367,6 +370,25 @@ def test_cors_headers_present_when_origins_configured():
         headers={"Origin": "https://app.example.com"},
     )
     assert resp.headers["access-control-allow-origin"] == "*"
+
+
+def test_tokenless_api_refuses_foreign_web_pages_despite_wildcard_cors():
+    client, conversation = _client(cors_origins=["*"])
+    path, body = "/v1/sessions/s/messages", {"user_id": "u1", "text": "hi"}
+
+    foreign = client.post(path, json=body, headers={"Origin": "https://app.example.com"})
+    assert foreign.status_code == 403 and conversation.calls == []
+    assert "access-control-allow-origin" not in foreign.headers
+
+    local = client.post(path, json=body, headers={"Origin": "http://localhost:5173"})
+    assert local.status_code == 200
+    assert local.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_oversized_message_is_refused():
+    client, _ = _client(max_body_bytes=64)
+    body = {"user_id": "u1", "text": "x" * 100}
+    assert client.post("/v1/sessions/s/messages", json=body).status_code == 413
 
 
 # --- MCP toolkit lifecycle ---------------------------------------------------
@@ -656,7 +678,8 @@ def test_native_message_decodes_data_uri_in_url():
     assert img.mime_type == "image/jpeg"
 
 
-def test_native_message_passes_http_url_by_reference():
+def test_native_message_passes_http_url_by_reference(monkeypatch):
+    patch_dns(monkeypatch)
     client, conversation = _client()
 
     client.post(
@@ -711,7 +734,27 @@ def test_native_message_accepts_inbound_file_base64():
     assert files[0].filename == "note.txt"
 
 
-def test_native_message_passes_file_http_url_by_reference():
+def test_inbound_urls_pointing_inside_are_dropped(monkeypatch):
+    patch_dns(monkeypatch, inside_example="10.0.0.5")
+    client, conversation = _client()
+    inside = [{"url": "http://inside.example/x"}]
+
+    client.post(
+        "/v1/sessions/s/messages",
+        json={"user_id": "u1", "text": "look", "images": inside, "files": inside},
+    )
+
+    assert conversation.last_media == {}
+
+
+def test_native_message_downloads_a_file_http_url(monkeypatch):
+    document = httpx.Response(
+        200,
+        content=b"%PDF",
+        headers={"content-type": "application/pdf"},
+        request=httpx.Request("GET", "https://cdn.example/doc.pdf"),
+    )
+    patch_fetch(monkeypatch, api_module, response=document)
     client, conversation = _client()
 
     client.post(
@@ -724,8 +767,7 @@ def test_native_message_passes_file_http_url_by_reference():
     )
 
     f = conversation.last_media["files"][0]
-    assert f.url == "https://cdn.example/doc.pdf"
-    assert f.content is None
+    assert f.url is None and f.content == b"%PDF" and f.filename == "doc.pdf"
 
 
 def test_native_message_allows_file_only_turn():

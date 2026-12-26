@@ -122,6 +122,26 @@ def test_approved_tool_recipe_lands_and_loads(tmp_path):
     assert [t.name for t in build_recipe_tools(tmp_path / "memory")] == ["fetch_weather"]
 
 
+def test_recipe_values_stay_in_their_slot():
+    from magi.agent.tools.recipes import fill_template
+
+    template = "https://api.example/v1/{item}/info?lang={lang}"
+    url, query = fill_template(template, {"item": "a/../b?x#y", "lang": "{item}&z=1", "q": "1"})
+    assert url == "https://api.example/v1/a%2F..%2Fb%3Fx%23y/info?lang=%7Bitem%7D%26z%3D1"
+    assert query == {"q": "1"}
+    with pytest.raises(ValueError):
+        fill_template(template, {"item": "..", "lang": "en"})
+    with pytest.raises(ValueError, match="lang"):
+        fill_template(template, {"item": "a"})
+
+
+def test_recipe_trusts_only_a_host_the_operator_wrote():
+    from magi.agent.tools.recipes import _vouched_origins
+
+    assert _vouched_origins("http://127.0.0.1:9000/w?c={city}") == {"http://127.0.0.1:9000"}
+    assert _vouched_origins("http://{host}/w") == set()
+
+
 # --- admin endpoints -----------------------------------------------------------------
 
 

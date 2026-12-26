@@ -17,19 +17,15 @@ Safety is owned here, in our code, not delegated to the framework:
   - scheme is restricted to http(s);
   - method is checked against an allowlist;
   - response size is capped so a huge body can't blow up the context;
-  - private / loopback hosts are blocked unless `config.http_allow_private_hosts`
-    is set, except GETs to Seanime's configured image-proxy endpoint (SSRF guard
-    — the model can be steered by untrusted page content).
+  - private / loopback hosts are blocked on every hop unless the deployment opened
+    them (`magi/core/safe_fetch.py` — the model can be steered by untrusted page
+    content).
 
 For image links use `view_image_from_url` (magi/agent/tools/vision) instead — it loads
 pixels into context; these return text only.
 """
 
-import asyncio
-import ipaddress
-import socket
 from typing import Annotated, Final, Literal
-from urllib.parse import urlsplit
 
 import httpx
 from agno.tools import tool
@@ -38,7 +34,8 @@ from agno.utils.log import log_info, log_warning
 from pydantic import BaseModel, Field
 
 from magi.agent.tools.outputs import ToolOutput, fail, ok
-from magi.core.config import config
+from magi.core.redaction import redact_text
+from magi.core.safe_fetch import BlockedAddressError, ResponseTooLargeError, fetch
 
 # Don't pull a huge payload into context. 2 MB covers any reasonable API/page
 # response; bigger is almost certainly not something the model should read inline.
@@ -96,53 +93,6 @@ def _scheme_ok(url: str) -> bool:
     return url.lower().startswith(("http://", "https://"))
 
 
-def _is_seanime_image_proxy_get(url: str, method: str) -> bool:
-    if method.upper() != "GET":
-        return False
-    target = urlsplit(url)
-    base = urlsplit(config.seanime_base_url.rstrip("/"))
-    return (
-        target.scheme == base.scheme
-        and target.netloc == base.netloc
-        and target.path == "/api/v1/image-proxy"
-    )
-
-
-async def _host_allowed(url: str, method: str = "GET") -> tuple[bool, str]:
-    """SSRF guard: resolve the URL's host and reject private/loopback targets.
-
-    Returns (allowed, reason). Skipped entirely when the deployment opts into
-    private hosts via `config.http_allow_private_hosts` (e.g. to reach a local
-    service on purpose), or for GET requests to the configured Seanime image
-    proxy endpoint.
-    """
-    if config.http_allow_private_hosts or _is_seanime_image_proxy_get(url, method):
-        return True, ""
-    host = urlsplit(url).hostname
-    if not host:
-        return False, "missing host"
-    try:
-        infos = await asyncio.to_thread(socket.getaddrinfo, host, None)
-    except OSError as exc:
-        return False, f"could not resolve host {host!r}: {exc}"
-    for info in infos:
-        ip_str = info[4][0]
-        try:
-            ip = ipaddress.ip_address(ip_str)
-        except ValueError:
-            continue
-        if (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_reserved
-            or ip.is_multicast
-            or ip.is_unspecified
-        ):
-            return False, f"host {host!r} resolves to a non-public address ({ip})"
-    return True, ""
-
-
 @tool(
     description="Fetch the text body of an HTTP(S) URL with a plain GET request.",
     instructions=(
@@ -175,36 +125,32 @@ async def http_get(
     if not _scheme_ok(url):
         return fail(f"Refusing to fetch non-http(s) URL: {url!r}", HttpGetData(url=url))
 
-    allowed, reason = await _host_allowed(url, method="GET")
-    if not allowed:
-        log_warning(f"http_get: blocked {url} ({reason})")
-        return fail(f"Refusing to fetch {url}: {reason}.", HttpGetData(url=url, reason=reason))
-
     try:
-        async with httpx.AsyncClient(
-            timeout=_FETCH_TIMEOUT_S, follow_redirects=True, headers=_DEFAULT_HEADERS
-        ) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
+        resp = await fetch(
+            url, max_bytes=_MAX_BYTES, timeout_s=_FETCH_TIMEOUT_S, headers=_DEFAULT_HEADERS
+        )
+        resp.raise_for_status()
+    except BlockedAddressError as exc:
+        log_warning(f"http_get: blocked {redact_text(url)} ({exc})")
+        return fail(f"Refusing to fetch {url}: {exc}.", HttpGetData(url=url, reason=str(exc)))
+    except ResponseTooLargeError as exc:
+        return fail(
+            f"Response is too large to read (limit {exc.limit} bytes).",
+            HttpGetData(url=url, status_code=exc.response.status_code, limit=exc.limit),
+        )
     except httpx.HTTPStatusError as exc:
-        log_warning(f"http_get: HTTP {exc.response.status_code} for {url}")
+        log_warning(f"http_get: HTTP {exc.response.status_code} for {redact_text(url)}")
         return fail(
             f"Could not fetch {url}: HTTP {exc.response.status_code}",
             HttpGetData(url=url, status_code=exc.response.status_code),
         )
-    except httpx.HTTPError as exc:
-        log_warning(f"http_get: fetch failed for {url}: {exc}")
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        log_warning(f"http_get: fetch failed for {redact_text(url)}: {exc}")
         return fail(f"Could not fetch {url}: {exc}", HttpGetData(url=url))
 
     data = resp.content
-    if len(data) > _MAX_BYTES:
-        return fail(
-            f"Response is too large to read ({len(data)} bytes; limit {_MAX_BYTES}).",
-            HttpGetData(url=url, bytes=len(data), limit=_MAX_BYTES),
-        )
-
     ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
-    log_info(f"http_get: fetched {len(data)} bytes ({ctype or 'unknown'}) from {url}")
+    log_info(f"http_get: fetched {len(data)} bytes ({ctype or 'unknown'}) from {redact_text(url)}")
     return ok(
         f"Fetched {url}.",
         HttpGetData(
@@ -225,7 +171,7 @@ def _normalize_headers(headers: dict[str, str] | None) -> dict[str, str]:
     return merged
 
 
-def _format_response(method: str, url: str, resp: httpx.Response) -> str:
+def _format_response(method: str, url: str, resp: httpx.Response, body_omitted: bool) -> str:
     """Render a response as a compact, model-readable report (status + body)."""
     lines: list[str] = [f"HTTP {method} {url} -> {resp.status_code} {resp.reason_phrase}".rstrip()]
     for name in _ECHO_HEADERS:
@@ -233,9 +179,8 @@ def _format_response(method: str, url: str, resp: httpx.Response) -> str:
         if value:
             lines.append(f"{name}: {value}")
 
-    data = resp.content
-    if len(data) > _MAX_BYTES:
-        lines.append(f"\n(body omitted: {len(data)} bytes exceeds the {_MAX_BYTES}-byte limit)")
+    if body_omitted:
+        lines.append(f"\n(body omitted: it exceeds the {_MAX_BYTES}-byte limit)")
         return "\n".join(lines)
 
     body = resp.text
@@ -310,30 +255,38 @@ async def http_request(
             HttpRequestData(method=method, allowed=sorted(_ALLOWED_METHODS)),
         )
 
-    allowed, reason = await _host_allowed(url, method=method)
-    if not allowed:
-        log_warning(f"http_request: blocked {method} {url} ({reason})")
-        return fail(
-            f"Refusing to call {url}: {reason}.",
-            HttpRequestData(url=url, method=method, reason=reason),
-        )
-
     req_headers = _normalize_headers(headers)
     content: bytes | None = body.encode("utf-8") if body is not None else None
     log_info(
-        f"http_request: {method} {url} "
+        f"http_request: {method} {redact_text(url)} "
         f"(headers={sorted(req_headers)}, body={len(content) if content else 0} bytes)"
     )
 
+    body_omitted = False
     try:
-        async with httpx.AsyncClient(timeout=_FETCH_TIMEOUT_S, follow_redirects=True) as client:
-            resp = await client.request(method, url, headers=req_headers, content=content)
-    except httpx.HTTPError as exc:
-        log_warning(f"http_request: {method} {url} failed: {exc}")
+        resp = await fetch(
+            url,
+            method=method,
+            headers=req_headers,
+            content=content,
+            max_bytes=_MAX_BYTES,
+            timeout_s=_FETCH_TIMEOUT_S,
+        )
+    except BlockedAddressError as exc:
+        log_warning(f"http_request: blocked {method} {redact_text(url)} ({exc})")
+        return fail(
+            f"Refusing to call {url}: {exc}.",
+            HttpRequestData(url=url, method=method, reason=str(exc)),
+        )
+    except ResponseTooLargeError as exc:
+        resp, body_omitted = exc.response, True
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        log_warning(f"http_request: {method} {redact_text(url)} failed: {exc}")
         return fail(f"Request to {url} failed: {exc}", HttpRequestData(url=url, method=method))
 
-    log_info(f"http_request: {method} {url} -> {resp.status_code} ({len(resp.content)} bytes)")
-    body_omitted = len(resp.content) > _MAX_BYTES
+    log_info(
+        f"http_request: {method} {redact_text(url)} -> {resp.status_code} ({len(resp.content)} bytes)"
+    )
     echoed_headers = {
         name: resp.headers.get(name) for name in _ECHO_HEADERS if resp.headers.get(name)
     }
@@ -345,10 +298,10 @@ async def http_request(
             status_code=resp.status_code,
             reason=resp.reason_phrase,
             headers=echoed_headers,
-            bytes=len(resp.content),
+            bytes=None if body_omitted else len(resp.content),
             body_omitted=body_omitted,
             body=None if body_omitted else (resp.text if resp.text.strip() else ""),
-            text=_format_response(method, url, resp),
+            text=_format_response(method, url, resp, body_omitted),
         ),
     )
 

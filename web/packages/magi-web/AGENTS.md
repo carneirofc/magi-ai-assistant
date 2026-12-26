@@ -33,5 +33,5 @@ building magi admin/chat UIs. Published to GitHub Packages; consumed from **sour
 
 # Verification
 
-From `web/`: `npm run lint` and `npm run typecheck -w @carneirofc/magi-web`. `sideEffects: false` — keep
+From `web/`: `npm run lint`, `npm run typecheck -w @carneirofc/magi-web` and `npm test`. `sideEffects: false` — keep
 modules side-effect-free so tree-shaking holds.

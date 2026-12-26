@@ -12,19 +12,21 @@ on:
       - "release-v*"
   workflow_dispatch: {}
 
-permissions:
-  contents: write   # engine: create the GitHub Release + upload artifacts
-  packages: write   # frontend: publish to GitHub Packages
+permissions: {}
 
 jobs:
   engine:
     name: engine → GitHub Release (wheel + sdist)
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release + upload artifacts
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
 
       - name: Build sdist + wheel
         run: uv build
@@ -53,13 +55,18 @@ jobs:
   frontend:
     name: frontend → GitHub Packages (@carneirofc/magi-web)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           registry-url: https://npm.pkg.github.com

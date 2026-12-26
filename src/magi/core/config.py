@@ -26,12 +26,15 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from magi.core.prompts import load_prompt
+from magi.core.redaction import redact
 from magi.core.types import JsonObject
 
 load_dotenv()  # ./.env, for back-compat; `load_secrets(home)` adds $MAGI_HOME/.env
 
 # Marks a field as a secret read from this environment variable (masked in logs).
 _SECRET_ENV = "secret_env"
+
+DEFAULT_MAX_BODY_BYTES = 64 * 1024 * 1024
 
 
 def _secret(name: str) -> str | None:
@@ -325,6 +328,7 @@ class Config(BaseModel):
     # loopback hosts. Flip to True only for a deployment that must reach a local
     # service on purpose (keep the bind trusted). ---
     http_allow_private_hosts: bool = False
+    http_trusted_origins: list[str] = Field(default_factory=list)
 
     # --- Context-size monitoring. We can't perfectly count provider tokens, so
     # estimate (~4 chars/token) and warn when the assembled context crosses this
@@ -541,9 +545,13 @@ class Config(BaseModel):
     # Browser clients are blocked by the same-origin policy unless the service
     # returns CORS headers. List the web origins allowed to call /v1 (e.g.
     # ["https://app.example.com"], or ["*"] to allow any). Empty = no CORS
-    # headers (same-origin / non-browser clients only). Auth is a Bearer token,
-    # not a cookie, so credentials are not allowed and "*" is safe.
+    # headers (same-origin / non-browser clients only). Without API_AUTH_TOKEN
+    # "*" only covers loopback origins: no token means nothing else would stop
+    # a web page from calling the API.
     api_cors_origins: list[str] = Field(default_factory=list)
+    api_trusted_hosts: list[str] = Field(default_factory=list)
+    api_allow_unauthenticated: bool = False
+    api_max_body_bytes: int = Field(default=DEFAULT_MAX_BODY_BYTES, gt=0)
 
     # --- Admin service (magi/channels/admin). An operator-only tool to view and
     # manage memory + organize the knowledge corpus. ADR 0002's default is a
@@ -636,7 +644,7 @@ class Config(BaseModel):
             elif name in prose and isinstance(value, str):
                 shown = f"<{len(value)} chars>"
             else:
-                shown = value
+                shown = redact(value)
             lines.append(f"{name} = {shown}")
         return lines
 

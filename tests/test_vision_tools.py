@@ -1,6 +1,6 @@
 """Tests for the on-demand image-fetch tool.
 
-These stub `httpx.AsyncClient` so nothing hits the network; we only verify the
+These stub the guarded `fetch` so nothing hits the network; we only verify the
 tool's branching: refuse non-http URLs, surface fetch/HTTP errors, reject
 non-image and oversized responses, and on success hand back a `ToolResult`
 carrying the raw bytes as an `Image` (which is what makes the model *see* it).
@@ -11,6 +11,7 @@ from agno.tools.function import ToolResult
 
 import magi.agent.tools.vision as vision
 from magi.agent.tools.vision import view_image_from_url
+from tests.fetch_fakes import patch_fetch
 
 
 class _FakeResponse:
@@ -26,27 +27,8 @@ class _FakeResponse:
             )
 
 
-class _FakeClient:
-    """Stand-in for httpx.AsyncClient that returns a canned response (or raises)."""
-
-    def __init__(self, response=None, raise_exc=None, **kwargs):
-        self._response = response
-        self._raise = raise_exc
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-    async def get(self, url):
-        if self._raise is not None:
-            raise self._raise
-        return self._response
-
-
-def _patch_client(monkeypatch, **client_kwargs):
-    monkeypatch.setattr(vision.httpx, "AsyncClient", lambda **_: _FakeClient(**client_kwargs))
+def _patch_client(monkeypatch, **outcome):
+    patch_fetch(monkeypatch, vision, **outcome)
 
 
 async def test_refuses_non_http_url():

@@ -24,6 +24,7 @@ Two factories, mirroring `channels/api.py`:
 """
 
 import base64
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -33,7 +34,8 @@ from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from magi.core.config import config
+from magi.channels.http_guard import BodyLimit, BrowserOriginGuard, token_matches
+from magi.core.config import DEFAULT_MAX_BODY_BYTES, config
 from magi.core.items import ItemArchive
 from magi.core.knowledge import (
     DocumentDetail,
@@ -461,6 +463,9 @@ def create_admin_app(
     archive: ItemArchive | None = None,
     memory_manager: MemoryManager | None = None,
     settings_store: OperatorSettingsStore | None = None,
+    trusted_hosts: Sequence[str] = (),
+    max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+    allow_command_servers: bool = True,
 ) -> FastAPI:
     """The FastAPI admin app over already-built stores (pure factory).
 
@@ -479,8 +484,14 @@ def create_admin_app(
     `settings_store` (or None) persists operator overrides — where memory lives and
     its git-versioning — that the `/settings/memory` routes read/write; those apply on
     the next restart, so the running `memory` root is reported back as the active one.
+
+    `trusted_hosts`: public DNS names a tokenless app may be addressed by.
+    `allow_command_servers=False` refuses new MCP entries that start a process.
     """
     app = FastAPI(title="magi-admin", version="1")
+    app.add_middleware(BodyLimit, max_bytes=max_body_bytes)
+    if auth_token is None:
+        app.add_middleware(BrowserOriginGuard, trusted_hosts=trusted_hosts)
     memory_admin = MemoryAdmin(memory, retriever=retriever, archive=archive)
 
     bearer = HTTPBearer(auto_error=False)
@@ -490,7 +501,7 @@ def create_admin_app(
     ) -> None:
         if auth_token is None:
             return
-        if credentials is None or credentials.credentials != auth_token:
+        if credentials is None or not token_matches(credentials.credentials, auth_token):
             raise HTTPException(status_code=401, detail="invalid or missing bearer token")
 
     @app.get("/healthz")
@@ -1157,7 +1168,7 @@ def create_admin_app(
         so edits apply on restart — connection status lives on the chat-api's
         /v1/introspection."""
         return McpSettingsOut(
-            code_servers=[dict(s) for s in config.mcp_servers],
+            code_servers=[_without_credentials(s) for s in config.mcp_servers],
             operator_servers=settings_store.read_mcp() if settings_store else [],
             version=settings_store.version() if settings_store else "",
         )
@@ -1175,9 +1186,16 @@ def create_admin_app(
         for entry in body.servers:
             if not str(entry.get("name") or "").strip():
                 raise HTTPException(status_code=422, detail="every server needs a name")
+        stored = settings_store.read_mcp()
+        if not allow_command_servers and any(
+            entry.get("command") and entry not in stored for entry in body.servers
+        ):
+            raise HTTPException(
+                status_code=403, detail="set ADMIN_AUTH_TOKEN to add servers that run a command"
+            )
         settings_store.set_mcp(body.servers)
         return McpSettingsOut(
-            code_servers=[dict(s) for s in config.mcp_servers],
+            code_servers=[_without_credentials(s) for s in config.mcp_servers],
             operator_servers=settings_store.read_mcp(),
             version=settings_store.version(),
             restart_required=True,
@@ -1237,6 +1255,16 @@ def create_admin_app(
     return app
 
 
+def _without_credentials(server: JsonObject) -> JsonObject:
+    """The entry with header/env values masked: the UI only shows it as context."""
+    shown = dict(server)
+    for section in ("headers", "env"):
+        values = shown.get(section)
+        if isinstance(values, dict):
+            shown[section] = dict.fromkeys(values, "***")
+    return shown
+
+
 def _slug(title: str) -> str:
     """A filesystem/url-safe doc_id derived from a title (lowercased, hyphenated)."""
     import re
@@ -1283,6 +1311,11 @@ def build_admin_app(memory_manager: MemoryManager | None = None) -> FastAPI:
         archive=archive,
         memory_manager=manager,
         settings_store=operator_settings_store(),
+        trusted_hosts=config.api_trusted_hosts,
+        max_body_bytes=config.api_max_body_bytes,
+        allow_command_servers=(
+            config.admin_auth_token is not None or not config.api_allow_unauthenticated
+        ),
     )
 
 

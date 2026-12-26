@@ -38,6 +38,9 @@ shell for whoever can reach a channel.
    never runs; `dangerous` (deletes, installs, network, paths outside the
    workspace, command substitution, anything unparsable) needs approval per
    `sandbox.approval`.
+   That split relies on the container, since an interpreter one-liner is
+   "safe" inside it. A backend with `isolated = False` is judged by
+   `classify_unisolated`: only an allowlist of read-only commands runs unasked.
 4. **Approval is a user message**: the tool returns an id; only the *same
    user* sending `/approve <id>` (or `/deny <id>`) within the TTL resolves
    it. `ConversationService` handles it before the model runs, so the model

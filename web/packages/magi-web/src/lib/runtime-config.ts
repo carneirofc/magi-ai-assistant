@@ -18,7 +18,7 @@
 
 import "server-only";
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -218,7 +218,8 @@ export function writeConfig(patch: ConfigPatch): ConfigState {
 
   const file = configFile();
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(overrides, null, 2)}\n`, "utf8");
+  writeFileSync(file, `${JSON.stringify(overrides, null, 2)}\n`, { mode: 0o600 });
+  chmodSync(file, 0o600);
   cache = overrides;
   return readConfigState();
 }

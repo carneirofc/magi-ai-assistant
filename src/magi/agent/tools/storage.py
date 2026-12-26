@@ -31,6 +31,7 @@ from magi.core.items import ItemArchive
 from magi.core.media import is_media_url_allowed, stage_bytes
 from magi.core.memory import MemoryManager
 from magi.core.memory.adapters import slug
+from magi.core.safe_fetch import ResponseTooLargeError, fetch
 from magi.core.storage import LocalStore, ObjectInfo, S3Store, StorageError
 
 # Upload cap (a stored archive can be larger than an inline attachment); recall
@@ -188,17 +189,21 @@ def build_storage_tools(
             )
 
         try:
-            async with httpx.AsyncClient(
-                timeout=_FETCH_TIMEOUT_S, follow_redirects=True, headers=_HEADERS
-            ) as client:
-                resp = await client.get(url)
-                resp.raise_for_status()
+            resp = await fetch(
+                url, max_bytes=_MAX_STORE_BYTES, timeout_s=_FETCH_TIMEOUT_S, headers=_HEADERS
+            )
+            resp.raise_for_status()
+        except ResponseTooLargeError as exc:
+            return fail(
+                f"File is too large to archive (limit {exc.limit} bytes).",
+                StoredFileData(source_url=url),
+            )
         except httpx.HTTPStatusError as exc:
             return fail(
                 f"Could not fetch the file: HTTP {exc.response.status_code} for {url}",
                 StoredFileData(source_url=url),
             )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             return fail(
                 f"Could not fetch the file from {url}: {exc}", StoredFileData(source_url=url)
             )
@@ -206,11 +211,6 @@ def build_storage_tools(
         data = resp.content
         if not data:
             return fail(f"The URL returned an empty body: {url}", StoredFileData(source_url=url))
-        if len(data) > _MAX_STORE_BYTES:
-            return fail(
-                f"File is too large to archive ({len(data)} bytes; limit {_MAX_STORE_BYTES}).",
-                StoredFileData(source_url=url, bytes=len(data)),
-            )
 
         ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
         ctype = ctype or "application/octet-stream"

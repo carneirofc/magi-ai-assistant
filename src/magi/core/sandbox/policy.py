@@ -87,6 +87,12 @@ _DANGEROUS_WORDS = {
     "shred",
     "git",  # push/reset/clean — reviewed per command below for read-only forms
 }
+_UNISOLATED_WORDS = {
+    *("[", "basename", "cat", "cd", "cut", "date", "df", "diff", "dirname", "du", "echo"),
+    *("false", "file", "find", "grep", "head", "id", "ls", "md5sum", "mkdir", "nl", "pwd"),
+    *("rev", "seq", "sha256sum", "sleep", "stat", "tac", "tail", "test", "touch", "tr"),
+    *("true", "uname", "uniq", "wc", "which", "whoami"),
+}
 _READ_ONLY_GIT = {"status", "log", "diff", "show", "branch", "ls-files", "rev-parse", "blame"}
 
 
@@ -135,6 +141,20 @@ _FORBIDDEN_MENTION = re.compile(r"\b(?:" + "|".join(map(re.escape, _FORBIDDEN_WO
 
 def _worst(a: Verdict, b: Verdict) -> Verdict:
     return a if _RANK[a] >= _RANK[b] else b
+
+
+def _runs_only_known_words(tokens: list[str]) -> bool:
+    """Whether the segment runs a plain allowlisted command. An assignment (it can
+    move PATH) and a path (`./ls`) can both make a known name run something else."""
+    i = 0
+    while i < len(tokens) and tokens[i] in _WRAPPERS:
+        takes_value, positionals = _WRAPPERS[tokens[i]]
+        i = _skip_options(tokens, i + 1, takes_value) + positionals
+    if i >= len(tokens) or tokens[i] not in _UNISOLATED_WORDS:
+        return False
+    if tokens[i] != "find":
+        return True
+    return not any(arg.startswith(("-exec", "-ok", "-fprint", "-fls")) for arg in tokens[i + 1 :])
 
 
 def _is_operator(token: str) -> bool:
@@ -282,6 +302,16 @@ def _classify(command: str, depth: int) -> Verdict:
         if verdict == "forbidden":
             return verdict
     return verdict
+
+
+def classify_unisolated(command: str) -> Verdict:
+    """`classify` for a backend with nothing between the command and the host:
+    an interpreter, a build tool or any unknown program is dangerous too."""
+    verdict = classify(command)
+    if verdict != "safe":
+        return verdict
+    segments = (s for line in command.splitlines() for s in _segments(_tokenize(line)))
+    return "safe" if all(map(_runs_only_known_words, segments)) else "dangerous"
 
 
 def classify(command: str) -> Verdict:

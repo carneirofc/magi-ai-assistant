@@ -14,7 +14,14 @@ from magi.agent.tools.sandbox import build_sandbox_tools
 from magi.core.conversation import ConversationService
 from magi.core.memory.manager import MemoryManager
 from magi.core.memory.store import FileMemoryStore
-from magi.core.sandbox import ApprovalStore, ExecResult, SandboxService, classify, parse_approval
+from magi.core.sandbox import (
+    ApprovalStore,
+    ExecResult,
+    SandboxService,
+    classify,
+    local_backend,
+    parse_approval,
+)
 from magi.core.sandbox.docker_backend import container_spec
 from magi.core.sandbox.local_backend import LocalBackend
 from magi.core.sandbox.policy import _FORBIDDEN_PATTERNS
@@ -187,6 +194,18 @@ def test_local_backend_caps_output(tmp_path):
     assert result.truncated and "chars cut" in result.output and len(result.output) < 200
 
 
+def test_local_backend_leaves_no_background_process(tmp_path):
+    LocalBackend(100).run("(sleep 0.5; touch late) &", workspace=tmp_path, timeout=5)
+    time.sleep(0.8)
+    assert not (tmp_path / "late").exists()
+
+
+def test_local_backend_bounds_runaway_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(local_backend, "_MAX_FILE_BYTES", 1_000_000)
+    result = LocalBackend(100).run("yes", workspace=tmp_path, timeout=20)
+    assert result.truncated and not result.timed_out
+
+
 # --- docker spec ----------------------------------------------------------------------
 
 
@@ -214,7 +233,8 @@ def test_docker_spec_is_hardened(tmp_path):
 class _Recorder:
     name = "fake"
 
-    def __init__(self) -> None:
+    def __init__(self, isolated: bool = True) -> None:
+        self.isolated = isolated
         self.ran: list[tuple[str, Path]] = []
 
     def run(self, command: str, *, workspace: Path, timeout: float) -> ExecResult:
@@ -222,8 +242,10 @@ class _Recorder:
         return ExecResult(exit_code=0, output=f"ran {command}")
 
 
-def _service(tmp_path, approval: ApprovalMode = "dangerous", users=("api:me",), ttl=600.0):
-    backend = _Recorder()
+def _service(
+    tmp_path, approval: ApprovalMode = "dangerous", users=("api:me",), ttl=600.0, isolated=True
+):
+    backend = _Recorder(isolated)
     svc = SandboxService(
         backend,
         workspace_root=tmp_path / "ws",
@@ -240,6 +262,32 @@ def test_safe_command_runs_without_approval(tmp_path):
     svc, backend = _service(tmp_path)
     out = svc.request(user_id="api:me", session_id="s", command="ls")
     assert out.status == "ran" and backend.ran == [("ls", tmp_path / "ws" / "api_me")]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "python3 -c 'print(1)'",
+        "./ls",
+        "PATH=. ls",
+        "env PATH=. ls",
+        "ls | awk '{print}'",
+        "ls\nmake",
+        "find . -fprintf out x",
+    ],
+)
+def test_unisolated_backend_asks_before_running_a_program(tmp_path, command):
+    svc, backend = _service(tmp_path, isolated=False)
+    assert svc.request(user_id="api:me", session_id="s", command=command).status == "pending"
+    assert backend.ran == []
+
+
+@pytest.mark.parametrize(
+    "command", ["ls -la", "grep -r x . | wc -l", "echo hi > f.txt && cat f.txt"]
+)
+def test_unisolated_backend_still_runs_plain_reads(tmp_path, command):
+    svc, backend = _service(tmp_path, isolated=False)
+    assert svc.request(user_id="api:me", session_id="s", command=command).status == "ran"
 
 
 def test_unlisted_user_is_refused(tmp_path):
