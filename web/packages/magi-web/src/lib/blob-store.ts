@@ -2,7 +2,7 @@
 // NOT stored inline in transcripts — they're written to a BlobStore and referenced by
 // id (served back via /api/chat/blobs/<id>). Two interchangeable backends:
 //
-//   - LocalFileBlobStore — files under a directory (default: OS temp dir). The default.
+//   - LocalFileBlobStore — files under a directory (default: ~/.magi/web/chat-blobs). The default.
 //   - S3BlobStore        — an S3 / S3-compatible bucket (RustFS, MinIO, AWS).
 //
 // Selected by env (see `getBlobStore`). Blobs are content-addressed (sha256 of the
@@ -14,10 +14,10 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { getConfigValue } from "./runtime-config";
+import { defaultStorageDir, PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from "./storage-dir";
 
 export interface StoredBlob {
   bytes: Buffer;
@@ -55,14 +55,14 @@ class LocalFileBlobStore implements BlobStore {
   async put(bytes: Buffer, mimeType: string): Promise<string> {
     const id = blobId(bytes);
     const { bin, meta } = this.paths(id);
-    await fs.mkdir(this.dir, { recursive: true, mode: 0o700 });
+    await fs.mkdir(this.dir, { recursive: true, mode: PRIVATE_DIR_MODE });
     // Content-addressed → identical bytes already on disk need no rewrite.
     try {
       await fs.access(bin);
     } catch {
-      await fs.writeFile(bin, bytes);
+      await fs.writeFile(bin, bytes, { mode: PRIVATE_FILE_MODE });
     }
-    await fs.writeFile(meta, mimeType || DEFAULT_MIME, "utf8");
+    await fs.writeFile(meta, mimeType || DEFAULT_MIME, { mode: PRIVATE_FILE_MODE });
     return id;
   }
 
@@ -159,7 +159,7 @@ class S3BlobStore implements BlobStore {
 let cached: BlobStore | undefined;
 
 /** The configured blob store (memoized). S3 when `CHAT_BLOB_S3_BUCKET` is set,
- * otherwise a local-file store under `CHAT_BLOB_DIR` (default: OS temp dir). */
+ * otherwise a local-file store under `CHAT_BLOB_DIR` (default: ~/.magi/web/chat-blobs). */
 export function getBlobStore(): BlobStore {
   if (cached) return cached;
   const bucket = process.env.CHAT_BLOB_S3_BUCKET;
@@ -173,10 +173,10 @@ export function getBlobStore(): BlobStore {
     });
   } else {
     // Resolved through the runtime-config store (file override → CHAT_BLOB_DIR →
-    // OS temp dir). Memoized here, so a Settings change is restart-required — the
+    // ~/.magi/web/chat-blobs). Memoized here, so a Settings change is restart-required — the
     // editor flags this field. See runtime-config.ts.
     cached = new LocalFileBlobStore(
-      getConfigValue("chatBlobDir") || path.join(os.tmpdir(), "magi-chat-blobs"),
+      getConfigValue("chatBlobDir") || defaultStorageDir("chat-blobs"),
     );
   }
   return cached;

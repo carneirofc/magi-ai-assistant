@@ -221,6 +221,13 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **Chats and images no longer default to the shared temp folder.** Without
+  `CHAT_HISTORY_DIR` / `CHAT_BLOB_DIR` the web UI now stores them under
+  `~/.magi/web` (`$MAGI_HOME/web` when set), and new files are readable by their
+  owner only. Move `magi-chat-history` and `magi-chat-blobs` out of the temp
+  folder to keep existing chats.
+- Exporting a chat with a very long run of dashes in its title no longer freezes
+  the tab, and proposal ids are checked before they name a file.
 - **The web UI refuses writes from other sites and serves uploads as passive
   files.** `@carneirofc/magi-web` 0.10.0: the middleware rejects cross-origin
   state changes, and without `ADMIN_PASSWORD` also host names that are not
