@@ -25,6 +25,8 @@ from pydantic import BaseModel, Field
 
 from magi.agent.tools.outputs import ToolOutput, fail, ok
 from magi.core.media import is_media_url_allowed, stage_bytes
+from magi.core.redaction import redact_text
+from magi.core.safe_fetch import ResponseTooLargeError, fetch
 
 # Generous fetch cap — the channel applies its own upload limits (and falls
 # back to the link when a file exceeds them).
@@ -116,30 +118,29 @@ async def send_media_from_url(
         )
 
     try:
-        async with httpx.AsyncClient(
-            timeout=_FETCH_TIMEOUT_S, follow_redirects=True, headers=_HEADERS
-        ) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
+        resp = await fetch(
+            url, max_bytes=_MAX_FETCH_BYTES, timeout_s=_FETCH_TIMEOUT_S, headers=_HEADERS
+        )
+        resp.raise_for_status()
+    except ResponseTooLargeError as exc:
+        return fail(
+            f"File is too large to attach (limit {exc.limit} bytes). "
+            "Share the URL as text instead.",
+            MediaFetchData(url=url, limit=exc.limit),
+        )
     except httpx.HTTPStatusError as exc:
-        log_warning(f"send_media_from_url: HTTP {exc.response.status_code} for {url}")
+        log_warning(f"send_media_from_url: HTTP {exc.response.status_code} for {redact_text(url)}")
         return fail(
             f"Could not fetch media: HTTP {exc.response.status_code} for {url}",
             MediaFetchData(url=url, status_code=exc.response.status_code),
         )
-    except httpx.HTTPError as exc:
-        log_warning(f"send_media_from_url: fetch failed for {url}: {exc}")
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        log_warning(f"send_media_from_url: fetch failed for {redact_text(url)}: {exc}")
         return fail(f"Could not fetch media from {url}: {exc}", MediaFetchData(url=url))
 
     data = resp.content
     if not data:
         return fail(f"The URL returned an empty body: {url}", MediaFetchData(url=url))
-    if len(data) > _MAX_FETCH_BYTES:
-        return fail(
-            f"File is too large to attach ({len(data)} bytes; limit {_MAX_FETCH_BYTES}). "
-            "Share the URL as text instead.",
-            MediaFetchData(url=url, bytes=len(data), limit=_MAX_FETCH_BYTES),
-        )
 
     ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
     ctype = ctype or "application/octet-stream"
@@ -154,7 +155,9 @@ async def send_media_from_url(
             MediaFetchData(url=url, filename=name, content_type=ctype, bytes=len(data)),
         )
 
-    log_info(f"send_media_from_url: staged {kind} '{name}' ({len(data)} bytes, {ctype}) from {url}")
+    log_info(
+        f"send_media_from_url: staged {kind} '{name}' ({len(data)} bytes, {ctype}) from {redact_text(url)}"
+    )
     return ok(
         f"Attached the {kind} '{name}' ({ctype}, {len(data)} bytes) to your reply — "
         "it will be delivered to the user with your message. Don't paste the URL as well.",

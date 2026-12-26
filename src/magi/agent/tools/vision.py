@@ -22,6 +22,8 @@ from agno.utils.log import log_info, log_warning
 from pydantic import Field
 
 from magi.core.media import is_media_url_allowed, view_only_id
+from magi.core.redaction import redact_text
+from magi.core.safe_fetch import ResponseTooLargeError, fetch
 
 # Don't pull a whole movie into context because a link happened to resolve to
 # one. 20 MB comfortably covers any real image; bigger almost certainly isn't one.
@@ -76,7 +78,7 @@ async def view_image_from_url(
     if not url.lower().startswith(("http://", "https://")):
         return ToolResult(content=f"Refusing to fetch non-http(s) URL: {url!r}")
     if not is_media_url_allowed(url):
-        log_warning(f"view_image_from_url: refusing unsourced URL {url}")
+        log_warning(f"view_image_from_url: refusing unsourced URL {redact_text(url)}")
         return ToolResult(
             content=(
                 "Refusing to fetch an unsourced image URL — do not invent, guess, or "
@@ -87,18 +89,19 @@ async def view_image_from_url(
         )
 
     try:
-        async with httpx.AsyncClient(
-            timeout=_FETCH_TIMEOUT_S, follow_redirects=True, headers=_HEADERS
-        ) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
+        resp = await fetch(
+            url, max_bytes=_MAX_IMAGE_BYTES, timeout_s=_FETCH_TIMEOUT_S, headers=_HEADERS
+        )
+        resp.raise_for_status()
+    except ResponseTooLargeError as exc:
+        return ToolResult(content=f"Image is too large to view (limit {exc.limit} bytes).")
     except httpx.HTTPStatusError as exc:
-        log_warning(f"view_image_from_url: HTTP {exc.response.status_code} for {url}")
+        log_warning(f"view_image_from_url: HTTP {exc.response.status_code} for {redact_text(url)}")
         return ToolResult(
             content=f"Could not fetch image: HTTP {exc.response.status_code} for {url}"
         )
-    except httpx.HTTPError as exc:
-        log_warning(f"view_image_from_url: fetch failed for {url}: {exc}")
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        log_warning(f"view_image_from_url: fetch failed for {redact_text(url)}: {exc}")
         return ToolResult(content=f"Could not fetch image from {url}: {exc}")
 
     ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
@@ -111,14 +114,10 @@ async def view_image_from_url(
         )
 
     data = resp.content
-    if len(data) > _MAX_IMAGE_BYTES:
-        return ToolResult(
-            content=f"Image is too large to load ({len(data)} bytes; limit {_MAX_IMAGE_BYTES})."
-        )
 
     # "image/png" -> "png"; drop any "image/svg+xml" style suffix to the base name.
     subtype = ctype.split("/", 1)[1] or None
-    log_info(f"view_image_from_url: fetched {len(data)} bytes ({ctype}) from {url}")
+    log_info(f"view_image_from_url: fetched {len(data)} bytes ({ctype}) from {redact_text(url)}")
     return ToolResult(
         content=f"Loaded the image from {url} ({ctype}, {len(data)} bytes). It is now visible to you.",
         # view-only id: this image is model input, not a deliverable — reply

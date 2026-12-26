@@ -1,39 +1,42 @@
-"""Tests for HTTP tool host safety exceptions."""
+"""The http_get / http_request tools over the guarded fetcher."""
 
-from urllib.parse import quote
+import httpx
+from agno.tools.function import Function
+from pydantic import BaseModel
 
 import magi.agent.tools.http as http_tools
-from magi.core.config import config
+from tests.fetch_fakes import patch_dns, patch_fetch
 
 
-async def test_host_guard_allows_configured_seanime_image_proxy_get():
-    url = (
-        f"{config.seanime_base_url}/api/v1/image-proxy?"
-        f"url={quote('https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/493.jpg', safe='')}"
-    )
-
-    allowed, reason = await http_tools._host_allowed(url, method="GET")
-
-    assert allowed is True
-    assert reason == ""
+class _Data(BaseModel):
+    status_code: int | None = None
+    body_omitted: bool | None = None
 
 
-async def test_host_guard_still_blocks_other_localhost_paths():
-    url = f"{config.seanime_base_url}/api/v1/status"
-
-    allowed, reason = await http_tools._host_allowed(url, method="GET")
-
-    assert allowed is False
-    assert "non-public address" in reason
+class _Reply(BaseModel):
+    success: bool
+    message: str
+    data: _Data
 
 
-async def test_host_guard_blocks_mutating_methods_to_image_proxy():
-    url = (
-        f"{config.seanime_base_url}/api/v1/image-proxy?"
-        f"url={quote('https://example.com/x.jpg', safe='')}"
-    )
+async def _call(tool: Function, **arguments: str) -> _Reply:
+    assert tool.entrypoint is not None
+    result = await tool.entrypoint(**arguments)
+    return _Reply.model_validate_json(result.model_dump_json())
 
-    allowed, reason = await http_tools._host_allowed(url, method="POST")
 
-    assert allowed is False
-    assert "non-public address" in reason
+async def test_blocked_targets_are_refused_with_the_reason(monkeypatch):
+    patch_dns(monkeypatch, inside_example="10.0.0.5")
+    got = await _call(http_tools.http_get, url="http://inside.example/")
+    sent = await _call(http_tools.http_request, url="http://inside.example/", method="POST")
+    for result in (got, sent):
+        assert result.success is False and "non-public address" in result.message
+
+
+async def test_oversized_response_reports_status_without_a_body(monkeypatch):
+    big = httpx.Response(200, content=b"x" * (http_tools._MAX_BYTES + 1))
+    patch_fetch(monkeypatch, http_tools, response=big)
+    result = await _call(http_tools.http_request, url="https://example.com/big")
+    assert result.data.body_omitted is True and result.data.status_code == 200
+    got = await _call(http_tools.http_get, url="https://example.com/big")
+    assert got.success is False and "too large" in got.message

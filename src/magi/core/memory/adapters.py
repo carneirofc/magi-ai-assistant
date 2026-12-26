@@ -34,10 +34,13 @@ from magi.core.types import JsonObject, parse_json_array
 
 
 def slug(value: object) -> str:
-    """Filesystem-safe token for a user/session id (ids are ints or strings)."""
+    """Filesystem-safe token for a user/session id (ids are ints or strings); never
+    `.` or `..`, which would name a directory above the user's own."""
     text = str(value).strip()
     cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", text)
-    return cleaned or "unknown"
+    if not cleaned.strip("."):
+        return "_" * len(cleaned) or "unknown"
+    return cleaned
 
 
 def _now() -> str:

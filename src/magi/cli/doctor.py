@@ -13,6 +13,7 @@ from typing import Literal, TextIO
 
 import httpx
 
+from magi.channels.http_guard import unauthenticated_exposures
 from magi.core.config import Config
 
 type Status = Literal["ok", "warn", "fail"]
@@ -86,13 +87,11 @@ def check_channels(cfg: Config) -> list[CheckResult]:
                     "telegram_allowed_users is empty — everyone is refused (send /whoami)",
                 )
             )
-    public_api = "api" in enabled and cfg.api_host not in ("127.0.0.1", "localhost", "::1")
-    if public_api and not cfg.api_auth_token:
-        out.append(
-            CheckResult("api auth", "warn", f"api binds {cfg.api_host} with no API_AUTH_TOKEN")
-        )
+    exposed = unauthenticated_exposures(cfg, enabled)
+    status = "warn" if cfg.api_allow_unauthenticated else "fail"
+    out.extend(CheckResult("network auth", status, detail) for detail in exposed)
     admin_on = "admin" in enabled or cfg.admin_enabled
-    if admin_on and not cfg.admin_auth_token:
+    if admin_on and not cfg.admin_auth_token and not exposed:
         out.append(CheckResult("admin auth", "warn", "admin surface has no ADMIN_AUTH_TOKEN"))
     return out
 

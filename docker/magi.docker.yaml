@@ -5,5 +5,8 @@
 # host.docker.internal (compose: extra_hosts host.docker.internal:host-gateway).
 api_host: 0.0.0.0
 admin_host: 0.0.0.0
+# compose publishes the API on 127.0.0.1 only (MAGI_BIND). Set both tokens in
+# .env before publishing it wider, and remove this line.
+api_allow_unauthenticated: true
 llamacpp_base_url: http://host.docker.internal:8888/v1
-qdrant_url: http://host.docker.internal:6333
+qdrant_url: http://qdrant:6333

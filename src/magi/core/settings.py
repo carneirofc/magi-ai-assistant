@@ -161,7 +161,10 @@ class OperatorSettingsStore:
         return self.read_mcp()
 
     def _write_json(self, data: dict) -> None:
+        """Owner-only: MCP entries carry credentials."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.touch(mode=0o600)
+        self.path.chmod(0o600)
         self.path.write_text(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )

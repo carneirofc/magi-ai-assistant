@@ -11,3 +11,6 @@
 - Sandbox (ADR 0007): only `sandbox.allowed_users` run anything, `forbidden` never runs, only the same user's `/approve <id>` message resolves an approval, and no process secret reaches a command.
 - `policy.classify` must unwrap every way to nest a command. Its regexes judge model-written text, so each needs exactly one way to match; pin a rewrite against the old pattern in `test_sandbox.py`.
 - An approved skill proposal applies only if the skill is unchanged since it was proposed. The evolution queue holds one pending proposal per `(kind, target)`.
+- Load any URL a model, user or page can supply with `safe_fetch.fetch`, never a bare httpx client. `vouched_origins` is only for an origin the operator wrote.
+- Pass URLs, arguments and config values through `redaction.redact` before logging them.
+- A sandbox backend that does not isolate sets `isolated = False`; then only `_UNISOLATED_WORDS` run without approval.

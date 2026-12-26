@@ -9,12 +9,16 @@ arbitrary code execution ever entering the pipeline.
 
 Execution is deliberately plain: substitute the declared params, make the one
 HTTP call, return the (capped) response text. The operator approved the
-recipe, so its target host is intentional — that approval is the SSRF
-boundary here, mirroring how http_request trusts an explicit user request.
+recipe, so the host written in its template is trusted, private or not. That
+trust covers nothing else: values are percent-encoded so they cannot leave
+their slot, a host built from a parameter must be public, and a redirect to
+another origin loses the recipe's headers (`magi/core/safe_fetch.py`).
 """
 
+import re
 from pathlib import Path
 from typing import Annotated, Final
+from urllib.parse import quote
 
 import httpx
 from agno.tools import tool
@@ -24,9 +28,13 @@ from pydantic import BaseModel, Field
 
 from magi.agent.tools.outputs import ToolOutput, fail, ok
 from magi.core.evolution import ProposalError, validate_recipe
+from magi.core.safe_fetch import ResponseTooLargeError, fetch, origin_of
 
 _TIMEOUT_S: Final[float] = 30.0
 _MAX_BODY_CHARS: Final[int] = 20_000
+_MAX_BODY_BYTES: Final[int] = 2 * 1024 * 1024
+_PLACEHOLDER: Final = re.compile(r"\{(\w+)\}")
+_AUTHORITY: Final = re.compile(r"^[a-z]+://[^/?#]*", re.IGNORECASE)
 
 
 class RecipeCallData(BaseModel):
@@ -36,12 +44,33 @@ class RecipeCallData(BaseModel):
     body: str = Field(description="Response text (truncation marked).")
 
 
+def fill_template(template: str, params: dict[str, str]) -> tuple[str, dict[str, str]]:
+    """The URL with every placeholder filled, and the params left for the query.
+    Raises ValueError on a missing value or one that would change the path."""
+    names = set(_PLACEHOLDER.findall(template))
+    if missing := sorted(names - params.keys()):
+        raise ValueError(f"missing value(s) for {', '.join(missing)}")
+    if any(params[name] in (".", "..") for name in names):
+        raise ValueError("a path value cannot be '.' or '..'")
+    url = _PLACEHOLDER.sub(lambda m: quote(params[m[1]], safe=""), template)
+    return url, {k: v for k, v in params.items() if k not in names}
+
+
+def _vouched_origins(template: str) -> set[str]:
+    authority = _AUTHORITY.match(template)
+    if authority is None or "{" in authority[0]:
+        return set()
+    return {origin_of(authority[0])}
+
+
 def _build_one(recipe: dict) -> Function:
     name = str(recipe["name"])
     method = str(recipe["method"]).upper()
     url_template = str(recipe["url_template"])
     param_desc: dict = recipe.get("params") or {}
     headers: dict = recipe.get("headers") or {}
+
+    vouched_origins = _vouched_origins(url_template)
 
     param_hint = (
         " Parameters: " + "; ".join(f"{k} — {v}" for k, v in param_desc.items())
@@ -67,20 +96,23 @@ def _build_one(recipe: dict) -> Function:
         ] = {},  # noqa: B006 — agno reads the annotation default; never mutated.
     ) -> ToolOutput[RecipeCallData]:
         """Run this approved HTTP recipe with the given parameters."""
-        url = url_template
-        query: dict[str, str] = {}
-        for key, value in (params or {}).items():
-            placeholder = "{" + key + "}"
-            if placeholder in url:
-                url = url.replace(placeholder, str(value))
-            else:
-                query[key] = str(value)
-        if "{" in url:
-            return fail(f"Missing value(s) for placeholder(s) in {url!r}.")
         try:
-            async with httpx.AsyncClient(timeout=_TIMEOUT_S, follow_redirects=True) as client:
-                resp = await client.request(method, url, params=query or None, headers=headers)
-        except httpx.HTTPError as exc:
+            url, query = fill_template(url_template, params or {})
+        except ValueError as exc:
+            return fail(f"{name}: {exc}.")
+        try:
+            resp = await fetch(
+                url,
+                method=method,
+                params=query or None,
+                headers=headers,
+                max_bytes=_MAX_BODY_BYTES,
+                timeout_s=_TIMEOUT_S,
+                vouched_origins=vouched_origins,
+            )
+        except ResponseTooLargeError as exc:
+            return fail(f"{name}: the response is over {exc.limit} bytes.")
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             return fail(f"{name}: request failed ({type(exc).__name__}: {exc}).")
         body = resp.text
         if len(body) > _MAX_BODY_CHARS:

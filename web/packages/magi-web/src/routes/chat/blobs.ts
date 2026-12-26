@@ -4,6 +4,7 @@
 // (chat-media-offload.ts).
 
 import { getBlobStore, isValidBlobId } from "../../lib/blob-store";
+import { servedMediaHeaders } from "../../lib/served-media";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -17,10 +18,8 @@ export async function GET(_req: Request, { params }: Ctx) {
   return new Response(new Uint8Array(blob.bytes), {
     status: 200,
     headers: {
-      "Content-Type": blob.mimeType,
+      ...servedMediaHeaders(blob.mimeType),
       "Content-Length": String(blob.bytes.length),
-      // Content-addressed by hash → safe to cache forever.
-      "Cache-Control": "public, max-age=31536000, immutable",
     },
   });
 }

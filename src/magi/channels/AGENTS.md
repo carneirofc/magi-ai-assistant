@@ -3,3 +3,4 @@
 - When an endpoint's shape changes, regenerate the web API types: `npm run gen:api` in `web/`, against a running admin API.
 - One brain per process: adapter builders accept an injected `ConversationService`, and long-running servers implement `request_stop()` (ADR 0005).
 - Deny by default on open networks: a chat platform serves only its allowlist, as Telegram does with `telegram_allowed_users`.
+- A tokenless HTTP surface is local-only. A new one adds `BrowserOriginGuard` and `BodyLimit` from `http_guard.py`, and compares tokens with `token_matches`.

@@ -1,6 +1,6 @@
 """Tests for the media delivery tool (agent/tools/media) and the outbox.
 
-These stub `httpx.AsyncClient` so nothing hits the network. The contract: a
+These stub the guarded `fetch` so nothing hits the network. The contract: a
 fetched URL is classified by content-type and *staged* in the per-run outbox
 (never returned as ToolResult media — outbox bytes must not enter the model's
 context), with readable errors for bad URLs / failures and an honest message
@@ -23,6 +23,7 @@ from magi.core.media import (
     stage_media,
     view_only_id,
 )
+from tests.fetch_fakes import patch_fetch
 
 
 def _tool_text(result: dict) -> str:
@@ -42,25 +43,8 @@ class _FakeResponse:
             )
 
 
-class _FakeClient:
-    def __init__(self, response=None, raise_exc=None, **kwargs):
-        self._response = response
-        self._raise = raise_exc
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-    async def get(self, url):
-        if self._raise is not None:
-            raise self._raise
-        return self._response
-
-
-def _patch_client(monkeypatch, **client_kwargs):
-    monkeypatch.setattr(media_tools.httpx, "AsyncClient", lambda **_: _FakeClient(**client_kwargs))
+def _patch_client(monkeypatch, **outcome):
+    patch_fetch(monkeypatch, media_tools, **outcome)
 
 
 async def test_image_is_staged_in_outbox_not_returned(monkeypatch):

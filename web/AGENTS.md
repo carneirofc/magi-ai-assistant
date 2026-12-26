@@ -3,4 +3,6 @@
 - `api-types.ts` and `api-schemas.ts` are generated; never edit them by hand. `npm run gen:api` rebuilds both from the live admin API.
 - The app owns routes and shell, the library owns pieces: compose slice `types + hooks + components` rather than the convenience `pages/*`.
 - `@carneirofc/ui` links to a sibling checkout locally and CI repoints it to GitHub Packages. Never commit that rewrite, or a lockfile that assumes the local path.
-- Checks, there is no test suite: `npm run lint`, `npm run typecheck`, `npm run typecheck -w @carneirofc/magi-web`.
+- Checks: `npm test` (dependency-free modules only), `npm run lint`, `npm run typecheck`, `npm run typecheck -w @carneirofc/magi-web`.
+- `lib/request-guard.ts` screens requests before the session check, and an open UI refuses public host names (`WEB_TRUSTED_HOSTS`). Serve stored bytes with `servedMediaHeaders`, never their raw type.
+- The CSP keeps `'unsafe-inline'` scripts because a nonce would make every page dynamic, and any image host because replies embed remote pictures.

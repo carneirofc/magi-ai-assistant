@@ -48,7 +48,7 @@ export async function readThread(sessionId: string): Promise<unknown | null> {
 export async function writeThread(sessionId: string, data: unknown): Promise<boolean> {
   const name = safeName(sessionId);
   if (!name) return false;
-  await fs.mkdir(DIR, { recursive: true });
+  await fs.mkdir(DIR, { recursive: true, mode: 0o700 });
   await fs.writeFile(path.join(DIR, name), JSON.stringify(data), "utf8");
   return true;
 }

@@ -114,6 +114,7 @@ npm run dev                         # http://localhost:3000  → sign in with AD
 | `API_AUTH_TOKEN` | Bearer the BFF presents to chat-api. Must equal chat-api's `API_AUTH_TOKEN` (blank if it runs auth-disabled). |
 | `ADMIN_PASSWORD` | The single operator password the login screen checks. |
 | `SESSION_SECRET` | HMAC secret for signing the session cookie (any long random string). |
+| `WEB_TRUSTED_HOSTS` | Comma-separated public DNS names the UI may be opened under while `ADMIN_PASSWORD` is unset. IPs, bare names and private suffixes (`.local`, `.lan`, …) always work. |
 | `NODE_AUTH_TOKEN` | **Build-time only.** GitHub PAT (`read:packages`) to install `@carneirofc/ui`. Not read at runtime. |
 
 ## Docker

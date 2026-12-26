@@ -13,6 +13,7 @@ import {
   putIdentityExpression,
 } from "../../../lib/admin-api";
 import { invalidBody, readJsonBody } from "../../../lib/route-body";
+import { servedMediaHeaders } from "../../../lib/served-media";
 
 type Ctx = { params: Promise<{ mood: string }> };
 
@@ -24,11 +25,8 @@ export async function GET(_req: Request, ctx: Ctx) {
   }
   return new Response(res.body, {
     status: 200,
-    headers: {
-      "Content-Type": res.headers.get("Content-Type") ?? "application/octet-stream",
-      // Busted by ?v=<per-expression version> at the call site → safe to cache hard.
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
+    // Keyed by ?v=<version> at the call site, so safe to cache hard.
+    headers: servedMediaHeaders(res.headers.get("Content-Type") ?? ""),
   });
 }
 

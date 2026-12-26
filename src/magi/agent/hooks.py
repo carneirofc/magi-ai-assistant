@@ -19,12 +19,15 @@ so the lead already sees the text. The hook still logs the call and flags an emp
 member response, which is the other way a member silently fails.
 """
 
+import json
 import time
 from collections.abc import Awaitable, Callable
 from inspect import isasyncgen, isgenerator
 
 from agno.utils.log import log_error, log_info, log_warning
 from pydantic import BaseModel
+
+from magi.core.redaction import redact, redact_text
 
 # agno names the delegation tool differently for single vs. parallel routing.
 _MEMBER_TOOLS = {"delegate_task_to_member", "delegate_task_to_members"}
@@ -34,7 +37,7 @@ _PREVIEW_LEN = 240
 
 
 def _preview(value: object) -> str:
-    """One-line, length-capped repr for logs.
+    """One-line, length-capped repr for logs, with credentials masked.
 
     Must never raise: previewing a result is pure observability, so a value with
     a broken serializer (e.g. a not-fully-built pydantic model whose serializer
@@ -42,9 +45,14 @@ def _preview(value: object) -> str:
     very tool call this hook exists to keep alive.
     """
     try:
-        text = value.model_dump_json() if isinstance(value, BaseModel) else str(value)
+        shown = redact(value)
+        text = (
+            json.dumps(shown, ensure_ascii=False, separators=(",", ":"))
+            if isinstance(value, BaseModel)
+            else str(shown)
+        )
     except Exception:  # noqa: BLE001 — a broken serializer must not kill the run.
-        text = repr(value)
+        text = redact_text(repr(value))
     text = " ".join(text.split())
     return text if len(text) <= _PREVIEW_LEN else f"{text[:_PREVIEW_LEN]}…"
 
@@ -136,7 +144,7 @@ async def tool_call_hook(
         elapsed_ms = (time.perf_counter() - started) * 1000
         log_error(
             f"✗ {label} '{function_name}' FAILED after {elapsed_ms:.0f}ms: "
-            f"{type(exc).__name__}: {exc}"
+            f"{type(exc).__name__}: {redact_text(str(exc))}"
         )
         # Don't propagate: feed the lead an explicit failure it can act on.
         return (

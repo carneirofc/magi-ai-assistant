@@ -9,7 +9,7 @@ from agno.utils.log import log_info, log_warning
 from pydantic import BaseModel, Field
 
 from magi.agent.tools.outputs import ToolOutput, fail, ok
-from magi.core.discord_context import get_current_discord_context
+from magi.core.discord_context import DiscordRunContext, get_current_discord_context
 
 try:
     import discord
@@ -67,6 +67,17 @@ def _message_preview(message: discord.Message, limit: int = 200) -> str:
     if len(text) <= limit:
         return text
     return f"{text[:limit]}..."
+
+
+def _delete_refusal(context: DiscordRunContext) -> str | None:
+    if error := _delete_intent_error(context.message_text):
+        return error
+    if context.can_manage_messages:
+        return None
+    return (
+        "Refusing to delete Discord messages because the user asking does not have the "
+        "Manage Messages permission in this channel."
+    )
 
 
 def _delete_intent_error(request_text: str) -> str | None:
@@ -165,11 +176,8 @@ async def delete_discord_message(
     """
     context = get_current_discord_context()
     target = f"{context.channel_name or context.channel_kind} ({context.channel_id})"
-    if error := _delete_intent_error(context.message_text):
-        log_warning(
-            f"delete_discord_message: refused non-delete request in {target}: "
-            f"{context.message_text!r}"
-        )
+    if error := _delete_refusal(context):
+        log_warning(f"delete_discord_message: refused delete request in {target}")
         return fail(error, DiscordDeleteData(message_id=message_id, channel_id=context.channel_id))
     try:
         # Partial message issues only a DELETE; fetch_message would add a
@@ -224,11 +232,8 @@ async def delete_discord_messages(
     if not message_ids:
         return fail("No message ids were provided to delete.", DiscordDeleteData(message_ids=[]))
     target = f"{context.channel_name or context.channel_kind} ({context.channel_id})"
-    if error := _delete_intent_error(context.message_text):
-        log_warning(
-            f"delete_discord_messages: refused non-delete request in {target}: "
-            f"{context.message_text!r}"
-        )
+    if error := _delete_refusal(context):
+        log_warning(f"delete_discord_messages: refused delete request in {target}")
         return fail(
             error, DiscordDeleteData(message_ids=message_ids, channel_id=context.channel_id)
         )
@@ -279,11 +284,8 @@ async def delete_recent_discord_messages(
     context = get_current_discord_context()
     count = max(1, min(count, 20))
     target = f"{context.channel_name or context.channel_kind} ({context.channel_id})"
-    if error := _delete_intent_error(context.message_text):
-        log_warning(
-            f"delete_recent_discord_messages: refused non-delete request in {target}: "
-            f"{context.message_text!r}"
-        )
+    if error := _delete_refusal(context):
+        log_warning(f"delete_recent_discord_messages: refused delete request in {target}")
         return fail(error, DiscordDeleteData(count=count, channel_id=context.channel_id))
     cutoff = datetime.now(UTC) - timedelta(days=14)
     candidates = []

@@ -22,6 +22,7 @@ from agno.db.base import BaseDb
 from agno.utils.log import log_info
 
 from magi.channels.gateway import PlatformAdapter, Stoppable, run_gateway
+from magi.channels.http_guard import unauthenticated_exposures
 from magi.core.config import ChannelName, config
 from magi.core.conversation import ConversationService
 
@@ -88,6 +89,13 @@ def resolve_channels(names: Sequence[ChannelName]) -> list[ChannelName]:
         if (other := ports.get((host, port))) is not None:
             raise ChannelConfigError(f"{name} and {other} both bind {host}:{port}")
         ports[(host, port)] = name
+    if not config.api_allow_unauthenticated and (
+        exposed := unauthenticated_exposures(config, chosen)
+    ):
+        raise ChannelConfigError(
+            f"{'; '.join(exposed)}. Set the token (`magi setup` generates both), bind "
+            "127.0.0.1, or set api_allow_unauthenticated: true to accept the risk"
+        )
     return chosen
 
 

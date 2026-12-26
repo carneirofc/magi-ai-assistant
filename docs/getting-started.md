@@ -107,8 +107,9 @@ The full contract is in [channels.md](channels.md).
 end. Point it at the OpenAI-compatible shim and you get a full UI for free.
 
 Open WebUI runs in Docker, so the app must be reachable from the container: bind it
-to `0.0.0.0` (`magi config set api_host 0.0.0.0`) and set `API_AUTH_TOKEN`, since
-the port is now non-local.
+to `0.0.0.0` (`magi config set api_host 0.0.0.0`) and set `API_AUTH_TOKEN`
+(and `ADMIN_AUTH_TOKEN` when `admin_enabled` is on). magi refuses to start on a
+non-local bind without them.
 
 ```bash
 # 1. Start the chatbot HTTP service (shim on :8000).

@@ -10,6 +10,10 @@ __pycache__/
 
 # Secrets + local runtime state (mounted at run time, never baked in)
 .env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
 data/
 artifacts/
 *.sqlite
