@@ -1,0 +1,11 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+`$value as $type` where {
+  $value <: or {
+    contains `JSON.parse($_)`,
+    contains `$_.json()`
+  },
+  ! $type <: `unknown`,
+  register_diagnostic(span=$value, message="Parse untrusted JSON through a zod schema instead of casting it.")
+}

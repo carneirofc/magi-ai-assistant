@@ -25,8 +25,7 @@ export function createAuthMiddleware(publicPaths: readonly string[] = DEFAULT_PU
       return new NextResponse("cross-origin request refused", { status: 403 });
     }
     // No password configured → the tool is open; skip the gate entirely so
-    // nothing is ever redirected to /login. Only the network protects it then, so
-    // it must not answer to a name some website could point at it.
+    // nothing is ever redirected to /login, but answer only to local or trusted hosts.
     if (!authEnabled()) {
       if (!isLocalHost(req.headers.get("host"), parseTrustedHosts(process.env.WEB_TRUSTED_HOSTS))) {
         return new NextResponse(

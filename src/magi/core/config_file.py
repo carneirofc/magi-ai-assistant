@@ -44,7 +44,7 @@ class ConfigFileError(ValueError):
 
 def magi_home() -> Path:
     """`$MAGI_HOME`, or `~/.magi` when unset."""
-    raw = os.environ.get("MAGI_HOME")
+    raw = os.environ.get("MAGI_HOME")  # noqa: TID251 — locates the config, not a setting.
     return Path(raw).expanduser() if raw else Path.home() / ".magi"
 
 

@@ -50,7 +50,6 @@ class _FakeConversation:
         }
 
 
-@pytest.mark.asyncio
 async def test_flush_command_scopes_user_id_by_platform():
     client = DiscordClient.__new__(DiscordClient)
     client.conversation = _FakeConversation()
@@ -62,7 +61,6 @@ async def test_flush_command_scopes_user_id_by_platform():
     assert client.conversation.calls == [("flush", "discord:42", "555")]
 
 
-@pytest.mark.asyncio
 async def test_context_command_scopes_user_id_by_platform():
     client = DiscordClient.__new__(DiscordClient)
     client.conversation = _FakeConversation()
@@ -103,7 +101,6 @@ class DummyTarget:
             self.sent.append(message)
 
 
-@pytest.mark.asyncio
 async def test_safe_typing_preserves_inner_exception():
     client = DiscordClient.__new__(DiscordClient)
     target = DummyTarget()
@@ -115,7 +112,6 @@ async def test_safe_typing_preserves_inner_exception():
     assert target.typing_cm.exit_args[0] is ValueError
 
 
-@pytest.mark.asyncio
 async def test_short_message_sends_once_without_batch_numbering():
     client = DiscordClient.__new__(DiscordClient)
     target = DummyTarget()
@@ -126,7 +122,6 @@ async def test_short_message_sends_once_without_batch_numbering():
     assert target.sent == ["hi there"]
 
 
-@pytest.mark.asyncio
 async def test_long_message_is_split_and_each_part_numbered():
     from clients.chunking import DISCORD_MESSAGE_LIMIT
 
@@ -145,7 +140,6 @@ async def test_long_message_is_split_and_each_part_numbered():
     assert "".join(bodies) == message
 
 
-@pytest.mark.asyncio
 async def test_empty_message_is_skipped():
     client = DiscordClient.__new__(DiscordClient)
     target = DummyTarget()
@@ -156,7 +150,6 @@ async def test_empty_message_is_skipped():
     assert target.sent == []
 
 
-@pytest.mark.asyncio
 async def test_italics_wraps_each_line():
     client = DiscordClient.__new__(DiscordClient)
     target = DummyTarget()
@@ -167,7 +160,6 @@ async def test_italics_wraps_each_line():
     assert target.sent == ["_one_\n_two_"]
 
 
-@pytest.mark.asyncio
 async def test_send_reply_sends_fallback_for_empty_content():
     client = DiscordClient.__new__(DiscordClient)
     thread = DummyTarget()
@@ -179,7 +171,6 @@ async def test_send_reply_sends_fallback_for_empty_content():
 
 
 # --- outbound media -----------------------------------------------------------
-@pytest.mark.asyncio
 async def test_reply_media_is_uploaded_as_attachments():
     client = DiscordClient.__new__(DiscordClient)
     target = DummyTarget()
@@ -197,7 +188,6 @@ async def test_reply_media_is_uploaded_as_attachments():
     assert batch[0].fp.read() == b"png-bytes"
 
 
-@pytest.mark.asyncio
 async def test_media_only_reply_skips_no_text_fallback():
     client = DiscordClient.__new__(DiscordClient)
     target = DummyTarget()
@@ -209,7 +199,6 @@ async def test_media_only_reply_skips_no_text_fallback():
     assert len(target.sent_files) == 1
 
 
-@pytest.mark.asyncio
 async def test_url_media_is_fetched_and_uploaded(monkeypatch):
     client = DiscordClient.__new__(DiscordClient)
     target = DummyTarget()
@@ -228,7 +217,6 @@ async def test_url_media_is_fetched_and_uploaded(monkeypatch):
     assert batch[0].fp.read() == b"jpg-bytes"
 
 
-@pytest.mark.asyncio
 async def test_oversized_media_falls_back_to_link():
     import clients.mydiscord as mydiscord
 
@@ -243,7 +231,6 @@ async def test_oversized_media_falls_back_to_link():
     assert any("too large" in m for m in target.sent)
 
 
-@pytest.mark.asyncio
 async def test_unfetchable_url_media_degrades_to_link(monkeypatch):
     client = DiscordClient.__new__(DiscordClient)
     target = DummyTarget()
@@ -279,7 +266,6 @@ class FakeMessage:
         self.stickers = list(stickers)
 
 
-@pytest.mark.asyncio
 async def test_extract_media_processes_all_attachments():
     client = DiscordClient.__new__(DiscordClient)
     client.supports_audio = True
@@ -301,7 +287,6 @@ async def test_extract_media_processes_all_attachments():
     assert len(notes) == 4
 
 
-@pytest.mark.asyncio
 async def test_extract_media_gates_audio_when_model_cannot_hear():
     client = DiscordClient.__new__(DiscordClient)
     client.supports_audio = False
@@ -313,7 +298,6 @@ async def test_extract_media_gates_audio_when_model_cannot_hear():
     assert any("cannot listen to audio" in n for n in notes)
 
 
-@pytest.mark.asyncio
 async def test_extract_media_wires_custom_emoji_as_images(monkeypatch):
     client = DiscordClient.__new__(DiscordClient)
     client.supports_audio = True
@@ -337,7 +321,6 @@ async def test_extract_media_wires_custom_emoji_as_images(monkeypatch):
     assert any(":pog:" in n for n in notes) and any(":wave:" in n for n in notes)
 
 
-@pytest.mark.asyncio
 async def test_extract_media_skips_oversized_attachment():
     import clients.mydiscord as mydiscord
 

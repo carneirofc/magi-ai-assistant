@@ -50,6 +50,12 @@ jobs:
           uv run basedpyright
           git diff --exit-code -- .basedpyright/baseline.json
 
+      - name: Import layers
+        run: uv run lint-imports --no-cache
+
+      - name: Comment check
+        run: uv run python scripts/check_comments.py
+
       - name: Tests
         run: uv run pytest -q
 
@@ -109,6 +115,9 @@ jobs:
 
       - name: Biome lint + format
         run: npx biome ci .
+
+      - name: Comment check
+        run: npm run lint:comments
 
       - name: Library unit tests
         run: npm test

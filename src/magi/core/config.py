@@ -40,7 +40,7 @@ DEFAULT_MAX_BODY_BYTES = 64 * 1024 * 1024
 def _secret(name: str) -> str | None:
     """A field default that reads a secret from the environment at startup."""
     return Field(
-        default_factory=lambda: os.getenv(name) or None,
+        default_factory=lambda: os.getenv(name) or None,  # noqa: TID251 — the one place secrets are read.
         json_schema_extra={_SECRET_ENV: name},
     )
 
@@ -546,8 +546,7 @@ class Config(BaseModel):
     # returns CORS headers. List the web origins allowed to call /v1 (e.g.
     # ["https://app.example.com"], or ["*"] to allow any). Empty = no CORS
     # headers (same-origin / non-browser clients only). Without API_AUTH_TOKEN
-    # "*" only covers loopback origins: no token means nothing else would stop
-    # a web page from calling the API.
+    # "*" covers loopback origins only.
     api_cors_origins: list[str] = Field(default_factory=list)
     api_trusted_hosts: list[str] = Field(default_factory=list)
     api_allow_unauthenticated: bool = False
@@ -750,5 +749,5 @@ def load_secrets(home: Path | None = None) -> None:
         load_dotenv(home / ".env", override=False)
     load_dotenv(override=False)
     for name, env in secret_fields().items():
-        if getattr(config, name) is None and (value := os.getenv(env)):
+        if getattr(config, name) is None and (value := os.getenv(env)):  # noqa: TID251 — the one place secrets are read.
             object.__setattr__(config, name, value)

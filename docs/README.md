@@ -67,4 +67,4 @@ flowchart TB
 - **Open-source split.** The public/private (engine/persona) plan is in
   [`docs/split-plan.md`](split-plan.md).
 - **Agent workflows.** Issue tracker and triage conventions are under
-  [`docs/agents/`](agents/) (see [`AGENTS.md`](../AGENTS.md)).
+  [`docs/agents/`](agents/).

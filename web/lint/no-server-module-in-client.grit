@@ -1,0 +1,9 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+`import $clause from $source` as $statement where {
+  ! $statement <: r"import\s+type[\s\S]*",
+  $source <: r"[\"'].*(?:lib|\.)/(?:admin-api|chat-api|runtime-config|session|blob-store|chat-history-store)[\"']",
+  $program <: contains `"use client"`,
+  register_diagnostic(span=$source, message="Server-only module: it holds upstream bearer tokens. Client components may only use import type.")
+}

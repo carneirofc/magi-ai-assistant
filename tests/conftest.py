@@ -9,8 +9,8 @@ a developer's real `~/.magi` never leaks into a run.
 import os
 import tempfile
 
-os.environ["LITELLM_MASTER_KEY"] = "test-key"
-os.environ["MAGI_HOME"] = tempfile.mkdtemp(prefix="magi-home-")
+os.environ["LITELLM_MASTER_KEY"] = "test-key"  # noqa: TID251 — must precede the config import.
+os.environ["MAGI_HOME"] = tempfile.mkdtemp(prefix="magi-home-")  # noqa: TID251 — must precede the config import.
 
 import pytest  # noqa: E402
 
