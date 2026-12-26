@@ -33,6 +33,8 @@ load_dotenv()  # ./.env, for back-compat; `load_secrets(home)` adds $MAGI_HOME/.
 # Marks a field as a secret read from this environment variable (masked in logs).
 _SECRET_ENV = "secret_env"
 
+DEFAULT_MAX_BODY_BYTES = 64 * 1024 * 1024
+
 
 def _secret(name: str) -> str | None:
     """A field default that reads a secret from the environment at startup."""
@@ -541,9 +543,20 @@ class Config(BaseModel):
     # Browser clients are blocked by the same-origin policy unless the service
     # returns CORS headers. List the web origins allowed to call /v1 (e.g.
     # ["https://app.example.com"], or ["*"] to allow any). Empty = no CORS
-    # headers (same-origin / non-browser clients only). Auth is a Bearer token,
-    # not a cookie, so credentials are not allowed and "*" is safe.
+    # headers (same-origin / non-browser clients only). Without API_AUTH_TOKEN
+    # "*" only covers loopback origins: no token means nothing else would stop
+    # a web page from calling the API.
     api_cors_origins: list[str] = Field(default_factory=list)
+    # A tokenless API/admin answers to IP addresses, bare machine names and
+    # private suffixes (.local, .lan, ...). List any public DNS name (a reverse
+    # proxy's) it should answer to as well; a token lifts the check.
+    api_trusted_hosts: list[str] = Field(default_factory=list)
+    # Binding the API or admin beyond loopback needs its token. Set this to run
+    # without one anyway, e.g. in a container whose port is published on
+    # loopback only.
+    api_allow_unauthenticated: bool = False
+    # Largest request body either surface accepts (base64 attachments included).
+    api_max_body_bytes: int = Field(default=DEFAULT_MAX_BODY_BYTES, gt=0)
 
     # --- Admin service (magi/channels/admin). An operator-only tool to view and
     # manage memory + organize the knowledge corpus. ADR 0002's default is a

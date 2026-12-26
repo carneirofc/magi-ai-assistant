@@ -210,6 +210,14 @@ All notable changes to **magi** are documented here. The format follows
 
 ### Security
 
+- **The HTTP API and admin no longer trust the browser when no token is set.**
+  Without `API_AUTH_TOKEN` / `ADMIN_AUTH_TOKEN` they answer `403` to
+  cross-origin requests and to unknown public host names, and
+  `api_cors_origins: ["*"]` covers loopback origins only. A non-loopback bind
+  without its token is refused at startup; `api_trusted_hosts` and
+  `api_allow_unauthenticated` are the opt-outs. Tokens are compared in constant
+  time, request bodies are capped (`api_max_body_bytes`), and the MCP settings
+  endpoint masks the credentials of servers declared in the config.
 - `magi config get <secret>` printed the raw API key/token, and a key naming a
   non-setting attribute (`config get __dict__`) dumped every field, secrets
   included. Secrets now print masked and only declared settings resolve.

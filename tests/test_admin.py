@@ -14,6 +14,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from magi.channels.admin import create_admin_app
+from magi.core.config import configure
 from magi.core.knowledge import (
     DocumentChunk,
     DocumentDetail,
@@ -24,6 +25,7 @@ from magi.core.knowledge import (
 from magi.core.memory import CurationInput, CurationResult, FactOp, build_memory
 from magi.core.memory.store import FileMemoryStore
 from magi.core.settings import OperatorSettingsStore
+from magi.core.types import JsonObject
 
 
 # --- store: list_documents aggregation --------------------------------------
@@ -403,6 +405,7 @@ def _client(
     subjects=None,
     tags=(),
     settings_store=None,
+    allow_command_servers=True,
 ):
     if memory is None:
         memory = FileMemoryStore(Path(tempfile.mkdtemp()))  # empty: no users on disk
@@ -415,6 +418,7 @@ def _client(
         retriever=retriever,
         auth_token=auth_token,
         settings_store=settings_store,
+        allow_command_servers=allow_command_servers,
     )
     return TestClient(app)
 
@@ -1212,3 +1216,37 @@ def test_identity_advertises_the_mood_vocabulary(tmp_path):
     client = _client(memory=FileMemoryStore(tmp_path))
     body = client.get("/admin/v1/identity").json()
     assert body["moods"] == list(config.mood_vocabulary)
+
+
+# --- tokenless access + MCP settings -----------------------------------------
+def test_tokenless_admin_refuses_foreign_web_pages():
+    client = _client()
+    path = "/admin/v1/knowledge/documents"
+    assert client.get(path, headers={"Origin": "https://example.com"}).status_code == 403
+    assert client.get(path, headers={"Host": "rebound.example.com"}).status_code == 403
+    assert client.get(path).status_code == 200
+
+
+def test_mcp_command_servers_can_be_refused(tmp_path):
+    store = OperatorSettingsStore(tmp_path / "settings.json")
+    existing: JsonObject = {"name": "kept", "transport": "stdio", "command": "kept-server"}
+    store.set_mcp([existing])
+    client = _client(settings_store=store, allow_command_servers=False)
+    remote = {"name": "remote", "url": "https://mcp.example.com"}
+    added = {"name": "new", "transport": "stdio", "command": "new-server"}
+
+    assert client.put("/admin/v1/settings/mcp", json={"servers": [added]}).status_code == 403
+    assert store.read_mcp() == [existing]
+    kept = client.put("/admin/v1/settings/mcp", json={"servers": [existing, remote]})
+    assert kept.status_code == 200
+
+
+def test_mcp_settings_mask_code_server_credentials(tmp_path):
+    configure(
+        mcp_servers=[
+            {"name": "a", "url": "https://mcp.example.com", "headers": {"Authorization": "hunter2"}}
+        ]
+    )
+    client = _client(settings_store=OperatorSettingsStore(tmp_path / "settings.json"))
+    body = client.get("/admin/v1/settings/mcp").json()
+    assert body["code_servers"][0]["headers"] == {"Authorization": "***"}

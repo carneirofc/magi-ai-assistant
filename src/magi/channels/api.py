@@ -38,7 +38,9 @@ result (render it over the assembled deltas; errors arrive as `done` with
 owns both ids (a desktop app might use its install id + one session per window).
 Auth: when `API_AUTH_TOKEN` is set, /v1 requires `Authorization: Bearer <token>`.
 Browser clients: set `api_cors_origins` so the service returns CORS headers for
-those web origins (auth is a Bearer token, not a cookie, so "*" is safe).
+those web origins. "*" is honoured only when a token is set; without one it
+means "any loopback origin", because nothing else would stop a web page from
+calling the service (see `channels/http_guard.py`).
 
 If a team member talks to Seanime over MCP (`seanime_use_mcp`), the app opens
 that MCP connection at startup and closes it at shutdown via the FastAPI
@@ -78,7 +80,13 @@ from pydantic import BaseModel, Field, model_validator
 
 from magi.agent.introspect import TeamSnapshot, build_snapshot
 from magi.channels.gateway import scoped_user_id
-from magi.core.config import config
+from magi.channels.http_guard import (
+    LOOPBACK_ORIGIN_REGEX,
+    BodyLimit,
+    BrowserOriginGuard,
+    token_matches,
+)
+from magi.core.config import DEFAULT_MAX_BODY_BYTES, config
 from magi.core.conversation import (
     ConversationDelta,
     ConversationMood,
@@ -652,6 +660,8 @@ def create_app(
     auth_token: str | None = None,
     *,
     cors_origins: Sequence[str] | None = None,
+    trusted_hosts: Sequence[str] = (),
+    max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
     mcp_toolkits: Sequence[MCPConnection] | None = None,
     admin_app: FastAPI | None = None,
     title_fn: TitleFn | None = None,
@@ -660,7 +670,9 @@ def create_app(
     """The FastAPI app over an already-built `ConversationService` (pure factory).
 
     `cors_origins`: web origins allowed to call /v1 from a browser (empty/None =
-    no CORS headers). `mcp_toolkits`: agno MCP toolkits to connect at startup and
+    no CORS headers; "*" narrows to loopback origins when there is no token).
+    `trusted_hosts`: public DNS names a tokenless app may be addressed by.
+    `mcp_toolkits`: agno MCP toolkits to connect at startup and
     close at shutdown (empty/None = none) — see `_mcp_lifespan`. `admin_app`, when
     given, is mounted onto this same app (see `config.admin_enabled` / ADR 0002)
     so one process/port serves both the chat API and the admin surface. `title_fn`
@@ -669,13 +681,18 @@ def create_app(
     """
     app = FastAPI(title="chatbot", version="1", lifespan=_mcp_lifespan(mcp_toolkits or ()))
 
-    if cors_origins:
-        # Auth is a Bearer token, not a cookie, so credentials are not allowed —
-        # which also makes the "*" origin wildcard valid (browsers reject "*"
-        # together with allow_credentials).
+    origins = list(cors_origins or ())
+    app.add_middleware(BodyLimit, max_bytes=max_body_bytes)
+    if auth_token is None:
+        app.add_middleware(BrowserOriginGuard, trusted_hosts=trusted_hosts, allowed_origins=origins)
+    if origins:
+        # Added last so it wraps the guards and answers preflights itself. Auth is
+        # a Bearer token, not a cookie, so credentials are not allowed.
+        loopback_only = auth_token is None and "*" in origins
         app.add_middleware(
             CORSMiddleware,
-            allow_origins=list(cors_origins),
+            allow_origins=[o for o in origins if o != "*"] if loopback_only else origins,
+            allow_origin_regex=LOOPBACK_ORIGIN_REGEX if loopback_only else None,
             allow_credentials=False,
             allow_methods=["*"],
             allow_headers=["*"],
@@ -688,7 +705,7 @@ def create_app(
     ) -> None:
         if auth_token is None:
             return
-        if credentials is None or credentials.credentials != auth_token:
+        if credentials is None or not token_matches(credentials.credentials, auth_token):
             raise HTTPException(status_code=401, detail="invalid or missing bearer token")
 
     @app.get("/healthz")
@@ -1166,6 +1183,8 @@ def build_api_app_for(conversation: ConversationService) -> FastAPI:
         conversation,
         auth_token=config.api_auth_token,
         cors_origins=config.api_cors_origins,
+        trusted_hosts=config.api_trusted_hosts,
+        max_body_bytes=config.api_max_body_bytes,
         # Seanime-over-MCP is the only MCP member today; connect it at startup.
         mcp_toolkits=_collect_mcp_toolkits(conversation.runner),
         admin_app=admin_app,

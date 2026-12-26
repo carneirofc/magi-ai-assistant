@@ -60,6 +60,11 @@ magi run api discord telegram admin     # or list them in channels.enabled
 - `desktop` owns the Qt loop and always runs on its own.
 - The Discord specialist joins the shared roster only when Discord is served.
 - `api` and `admin` must bind different ports (checked at startup).
+- An API or admin server that binds beyond loopback needs its token
+  (`API_AUTH_TOKEN`, `ADMIN_AUTH_TOKEN`) or startup is refused; see
+  `api_allow_unauthenticated` in [configuration.md](configuration.md).
+- Without a token, both surfaces answer `403` to cross-origin browser requests
+  and to unknown public host names (`api_cors_origins`, `api_trusted_hosts`).
 - `admin_enabled: true` still mounts the admin surface onto the API app when
   `api` is served (one port), or adds the admin server when it is not.
 

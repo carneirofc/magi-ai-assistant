@@ -51,9 +51,9 @@ class _FakeConversation:
         return {"est_tokens": 42, "sections": {}}
 
 
-def _client(reply=None, auth_token=None):
+def _client(reply=None, auth_token=None, **options):
     conversation = _FakeConversation(reply)
-    return TestClient(create_app(conversation, auth_token=auth_token)), conversation
+    return TestClient(create_app(conversation, auth_token=auth_token, **options)), conversation
 
 
 def test_healthz_is_open():
@@ -346,8 +346,8 @@ def test_no_cors_headers_without_origins():
 
 
 def test_cors_headers_present_when_origins_configured():
-    conversation = _FakeConversation()
-    client = TestClient(create_app(conversation, cors_origins=["*"]))
+    client, _ = _client(auth_token="secret", cors_origins=["*"])
+    client.headers["Authorization"] = "Bearer secret"
 
     # Preflight: the browser asks before the real request.
     preflight = client.options(
@@ -367,6 +367,25 @@ def test_cors_headers_present_when_origins_configured():
         headers={"Origin": "https://app.example.com"},
     )
     assert resp.headers["access-control-allow-origin"] == "*"
+
+
+def test_tokenless_api_refuses_foreign_web_pages_despite_wildcard_cors():
+    client, conversation = _client(cors_origins=["*"])
+    path, body = "/v1/sessions/s/messages", {"user_id": "u1", "text": "hi"}
+
+    foreign = client.post(path, json=body, headers={"Origin": "https://app.example.com"})
+    assert foreign.status_code == 403 and conversation.calls == []
+    assert "access-control-allow-origin" not in foreign.headers
+
+    local = client.post(path, json=body, headers={"Origin": "http://localhost:5173"})
+    assert local.status_code == 200
+    assert local.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_oversized_message_is_refused():
+    client, _ = _client(max_body_bytes=64)
+    body = {"user_id": "u1", "text": "x" * 100}
+    assert client.post("/v1/sessions/s/messages", json=body).status_code == 413
 
 
 # --- MCP toolkit lifecycle ---------------------------------------------------

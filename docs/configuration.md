@@ -309,9 +309,12 @@ store / Qdrant is unreachable — an item write never breaks a chat or an ingest
 
 | Field | Default | Notes |
 |---|---|---|
-| `api_host` | `127.0.0.1` | Bind `0.0.0.0` only behind a trusted proxy + with `API_AUTH_TOKEN` set |
+| `api_host` | `127.0.0.1` | Any other bind needs `API_AUTH_TOKEN` (plus `ADMIN_AUTH_TOKEN` when the admin surface is served), or startup is refused |
 | `api_port` | `8000` | |
-| `api_cors_origins` | `[]` | Web origins allowed to call `/v1`; `["*"]` is safe (Bearer auth, not cookie) |
+| `api_cors_origins` | `[]` | Web origins allowed to call `/v1`. `["*"]` means any origin with a token set, and only loopback origins without one |
+| `api_trusted_hosts` | `[]` | Public DNS names a **tokenless** API/admin may be addressed by. IPs, bare machine names and private suffixes (`.local`, `.lan`, …) always work; a token lifts the check |
+| `api_allow_unauthenticated` | `False` | Allow a non-loopback bind without tokens. The container overlay sets it because compose publishes on loopback |
+| `api_max_body_bytes` | `67108864` | Largest request body the API and admin accept (`413` beyond it) |
 
 ### Local Danbooru data (optional, persona tools)
 

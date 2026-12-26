@@ -21,6 +21,10 @@ API, and the shared wiring live here.
   shutdown is graceful. See ADR 0005.
 - **Deny by default on open networks.** Telegram serves only
   `telegram_allowed_users`; new chat platforms follow the same allowlist rule.
+- **A tokenless HTTP surface is local-only.** `http_guard.py` owns that rule for
+  both apps: foreign origins and public host names get a 403, and `registry.py`
+  refuses a non-loopback bind without a token. New HTTP surfaces add the same
+  `BrowserOriginGuard` + `BodyLimit`; compare tokens with `token_matches`.
 - **Channels hold no conversation logic.** Run + memory flow belong to
   `core/conversation.py`; a channel only translates transport ↔ the service's
   `handle` / `handle_stream` calls.
