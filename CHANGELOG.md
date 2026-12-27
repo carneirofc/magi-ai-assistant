@@ -90,6 +90,7 @@ All notable changes to **magi** are documented here. The format follows
   password — an unset value means open, never a fallback secret. Setting
   `ADMIN_PASSWORD` restores the password → httpOnly-session flow unchanged
   (`@carneirofc/magi-web` 0.8.0, new `authEnabled()` in `lib/session`).
+- More badges at the top of the README.
 
 ### Changed
 
