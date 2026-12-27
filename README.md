@@ -5,6 +5,9 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/carneirofc/magi-ai-assistant/actions/workflows/ci.yml"><img src="https://github.com/carneirofc/magi-ai-assistant/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
+  <a href="https://github.com/carneirofc/magi-ai-assistant/actions/workflows/codeql.yml"><img src="https://github.com/carneirofc/magi-ai-assistant/actions/workflows/codeql.yml/badge.svg?branch=master" alt="CodeQL"></a>
+  <a href="https://github.com/carneirofc/magi-ai-assistant/releases"><img src="https://img.shields.io/github/v/release/carneirofc/magi-ai-assistant" alt="Latest release"></a>
   <a href="https://pypi.org/project/magi-ai-assistant/"><img src="https://img.shields.io/pypi/v/magi-ai-assistant?logo=pypi&logoColor=white&label=PyPI" alt="PyPI version"></a>
   <a href="https://pypi.org/project/magi-ai-assistant/"><img src="https://img.shields.io/pypi/pyversions/magi-ai-assistant?logo=python&logoColor=white" alt="Python versions"></a>
   <a href="https://github.com/carneirofc/magi-ai-assistant/pkgs/npm/magi-web"><img src="https://img.shields.io/badge/npm-%40carneirofc%2Fmagi--web-cb3837?logo=npm&logoColor=white" alt="npm package @carneirofc/magi-web"></a>
